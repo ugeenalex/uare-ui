@@ -1,0 +1,113 @@
+//! Полоса вкладок документов (под меню, над всей рабочей областью).
+//! Средняя кнопка мыши закрывает вкладку, как в браузере.
+
+use egui::{Pos2, Rect, Sense, Stroke, Vec2};
+
+use crate::i18n::t;
+use crate::{icons, theme};
+
+/// Подпись вкладки: имя, есть ли несохранённые изменения, полный путь для подсказки.
+#[derive(Clone, Debug, Default)]
+pub struct TabInfo {
+    pub name: String,
+    pub dirty: bool,
+    pub path: Option<String>,
+}
+
+/// Что пользователь сделал в полосе вкладок.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabAction {
+    Select(usize),
+    Close(usize),
+    New,
+}
+
+/// Высота полосы вкладок.
+pub const TAB_H: f32 = 30.0;
+const TAB_MAX_W: f32 = 260.0;
+const CLOSE: f32 = 18.0;
+
+/// Полоса вкладок с кнопкой «+» в конце.
+pub fn bar(ui: &mut egui::Ui, tabs: &[TabInfo], active: usize) -> Option<TabAction> {
+    let mut action = None;
+    let scroll = egui::ScrollArea::horizontal().id_salt("tabs").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
+    scroll.show(ui, |ui| {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 1.0;
+            for (i, info) in tabs.iter().enumerate() {
+                if let Some(hit) = tab(ui, info, i == active) {
+                    action = Some(match hit {
+                        Hit::Select => TabAction::Select(i),
+                        Hit::Close => TabAction::Close(i),
+                    });
+                }
+            }
+            ui.add_space(4.0);
+            if icons::button(ui, icons::PLUS, t("Новая вкладка (Ctrl+N)", "New tab (Ctrl+N)")).clicked() {
+                action = Some(TabAction::New);
+            }
+        });
+    });
+    action
+}
+
+enum Hit {
+    Select,
+    Close,
+}
+
+fn tab(ui: &mut egui::Ui, info: &TabInfo, active: bool) -> Option<Hit> {
+    let p = theme::p();
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let color = if active { p.text } else { p.text_weak };
+    let galley = ui.painter().layout_no_wrap(info.name.clone(), font, color);
+    let width = (galley.size().x + 14.0 + 8.0 + CLOSE + 8.0).clamp(90.0, TAB_MAX_W);
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(width, TAB_H), Sense::click());
+    let close_rect = Rect::from_center_size(Pos2::new(rect.right() - 8.0 - CLOSE * 0.5, rect.center().y), Vec2::splat(CLOSE));
+    let close_hot = resp.hover_pos().is_some_and(|q| close_rect.contains(q));
+
+    let painter = ui.painter_at(rect);
+    let fill = if active {
+        p.panel
+    } else if resp.hovered() {
+        p.row_hover
+    } else {
+        p.header
+    };
+    painter.rect_filled(rect, egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, fill);
+    if active {
+        painter.rect_filled(Rect::from_min_size(rect.min, Vec2::new(rect.width(), 2.0)), 0.0, p.accent);
+    }
+    // имя обрезается, если не помещается
+    let text_rect = Rect::from_min_max(Pos2::new(rect.left() + 14.0, rect.top()), Pos2::new(close_rect.left() - 6.0, rect.bottom()));
+    ui.painter_at(text_rect).galley(Pos2::new(text_rect.left(), rect.center().y - galley.size().y * 0.5), galley, color);
+
+    // справа: под курсором — крестик; иначе точка «есть несохранённое», а у активной — крестик
+    if resp.hovered() || (active && !info.dirty) {
+        if close_hot {
+            painter.rect_filled(close_rect, 3.0, p.button_hover);
+        }
+        let tint = if close_hot { p.text } else { p.text_weak };
+        egui::Image::new(icons::CLOSE).tint(tint).paint_at(ui, close_rect.shrink(3.0));
+    } else if info.dirty {
+        painter.circle_filled(close_rect.center(), 3.5, p.text_weak);
+    }
+
+    let tip = if close_hot {
+        t("Закрыть вкладку (Ctrl+W)", "Close tab (Ctrl+W)").to_owned()
+    } else {
+        info.path.clone().unwrap_or_else(|| info.name.clone())
+    };
+    let resp = resp.on_hover_text(tip);
+    if resp.middle_clicked() || (resp.clicked() && close_hot) {
+        Some(Hit::Close)
+    } else if resp.clicked() {
+        Some(Hit::Select)
+    } else {
+        // неактивные вкладки отделены снизу тонкой линией
+        if !active {
+            painter.line_segment([rect.left_bottom(), rect.right_bottom()], Stroke::new(1.0, p.separator));
+        }
+        None
+    }
+}

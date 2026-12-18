@@ -4,12 +4,28 @@
 //! - [`widgets`] — секции, строки свойств, числовые поля, заголовки панелей;
 //! - [`menu`] — пункты выпадающих меню с сочетанием клавиш справа;
 //! - [`shortcuts`] — общая таблица сочетаний (обработка нажатий и подписи);
-//! - [`icons`] — общие иконки Tabler Icons.
+//! - [`icons`] — общие иконки Tabler Icons;
+//! - [`camera`] — колесо — масштаб, зажатое колесо — рука;
+//! - [`tabs`] — полоса вкладок документов;
+//! - [`about`] — окно «О программе» с проверкой обновлений;
+//! - [`tablet`], [`pen`] — перо планшета: нажим, XWayland, свой курсор;
+//! - [`i18n`] — язык строк самого крейта (русский / английский).
 //!
 //! Правила, по которым всё это сделано, — `docs/UI_GUIDELINES.md`.
 
+pub mod about;
+pub mod camera;
+pub mod i18n;
 pub mod icons;
 pub mod menu;
+pub mod pen;
 pub mod shortcuts;
+pub mod tabs;
 pub mod theme;
 pub mod widgets;
+
+#[cfg(target_os = "linux")]
+pub mod tablet;
+#[cfg(not(target_os = "linux"))]
+#[path = "tablet_stub.rs"]
+pub mod tablet;
