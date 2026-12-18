@@ -149,5 +149,12 @@ mod tests {
         });
         out.textures_delta.clear();
         assert_eq!(hits, (false, true));
+        // так приходит Ctrl на Linux: и ctrl, и command
+        let linux_ctrl = Modifiers { ctrl: true, command: true, ..Default::default() };
+        let mut out = ctx.run_ui(press(linux_ctrl, Key::Num0), |ui| {
+            hits = (ZOOM_FIT.pressed(ui.ctx()), false);
+        });
+        out.textures_delta.clear();
+        assert!(hits.0, "Ctrl+0 с ctrl и command");
     }
 }
