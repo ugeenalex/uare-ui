@@ -1,0 +1,210 @@
+//! Плавающие панели поверх рабочей области. Холст занимает всё окно, панели лежат над ним
+//! карточками на своих местах (слева, справа, снизу) и не двигаются. Панель сворачивается
+//! в значок в своём углу и разворачивается по щелчку. Ширину (высоту нижней) меняют за
+//! внутренний край.
+
+use std::ops::RangeInclusive;
+
+use egui::{Color32, CornerRadius, CursorIcon, ImageSource, Pos2, Rect, Sense, Stroke, Ui, Vec2};
+
+use crate::i18n::t;
+use crate::{icons, theme};
+
+/// Отступ панелей от краёв рабочей области и друг от друга.
+pub const GAP: f32 = 10.0;
+/// Сторона значка свёрнутой панели.
+pub const ICON: f32 = 40.0;
+/// Высота заголовка панели.
+pub const HEADER_H: f32 = 40.0;
+const RADIUS: u8 = 14;
+/// Полоса у внутреннего края, за которую меняют размер.
+const GRIP: f32 = 6.0;
+
+/// Состояние одной панели: развёрнута ли и её ширина (у нижней — высота). Программа хранит его
+/// в своих настройках.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Dock {
+    pub open: bool,
+    pub size: f32,
+}
+
+impl Dock {
+    pub const fn new(size: f32) -> Self {
+        Self { open: true, size }
+    }
+}
+
+/// Сторона, к которой прижата панель.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edge {
+    Left,
+    Right,
+    Bottom,
+}
+
+/// Где лежат панели (или их значки) и какая часть рабочей области свободна.
+#[derive(Clone, Copy, Debug)]
+pub struct Placement {
+    pub left: Rect,
+    pub right: Rect,
+    pub bottom: Option<Rect>,
+    /// Часть рабочей области, не закрытая развёрнутыми панелями: по ней вписывается холст
+    /// и в ней стоят кнопки вьюпорта.
+    pub free: Rect,
+}
+
+/// Раскладка: боковые панели во всю высоту над нижней, нижняя — между краями окна.
+/// Свёрнутая нижняя панель — значок в левом нижнем углу, левая панель кончается над ним.
+pub fn place(area: Rect, left: Dock, right: Dock, bottom: Option<Dock>) -> Placement {
+    let g = GAP;
+    let bottom_rect = bottom.map(|b| {
+        if b.open {
+            let h = b.size.min(area.height() * 0.7);
+            Rect::from_min_max(Pos2::new(area.left() + g, area.bottom() - g - h), Pos2::new(area.right() - g, area.bottom() - g))
+        } else {
+            Rect::from_min_size(Pos2::new(area.left() + g, area.bottom() - g - ICON), Vec2::splat(ICON))
+        }
+    });
+    let bottom_open = bottom.is_some_and(|b| b.open);
+    let left_end = bottom_rect.map_or(area.bottom() - g, |r| r.top() - g);
+    let right_end = if bottom_open { bottom_rect.map_or(area.bottom() - g, |r| r.top() - g) } else { area.bottom() - g };
+    let top = area.top() + g;
+    let side = |dock: Dock, x0: f32, end: f32, right: bool| {
+        if dock.open {
+            let w = dock.size.min(area.width() * 0.4);
+            let x = if right { x0 - w } else { x0 };
+            Rect::from_min_max(Pos2::new(x, top), Pos2::new(x + w, end.max(top + HEADER_H)))
+        } else {
+            let x = if right { x0 - ICON } else { x0 };
+            Rect::from_min_size(Pos2::new(x, top), Vec2::splat(ICON))
+        }
+    };
+    let left_rect = side(left, area.left() + g, left_end, false);
+    let right_rect = side(right, area.right() - g, right_end, true);
+    let x0 = if left.open { left_rect.right() } else { area.left() };
+    // справа свободная часть кончается и у значка свёрнутой панели: там стоят кнопки вьюпорта
+    let x1 = right_rect.left();
+    let y1 = if bottom_open { bottom_rect.map_or(area.bottom(), |r| r.top()) } else { area.bottom() };
+    let free = Rect::from_min_max(Pos2::new(x0, area.top()), Pos2::new(x1.max(x0), y1.max(area.top())));
+    Placement { left: left_rect, right: right_rect, bottom: bottom_rect, free }
+}
+
+/// Плавающая панель в `rect`. `header: false` — без заголовка: кнопку «свернуть» ставит само
+/// содержимое ([`collapse_button`]), как у таймлайна; `title` тогда — только подсказка значка.
+/// Возвращает результат `add`, если панель развёрнута.
+#[allow(clippy::too_many_arguments)]
+pub fn panel<R>(
+    ctx: &egui::Context,
+    id: &str,
+    rect: Rect,
+    edge: Edge,
+    dock: &mut Dock,
+    title: &str,
+    header: bool,
+    icon: ImageSource<'static>,
+    range: RangeInclusive<f32>,
+    add: impl FnOnce(&mut Ui, &mut Dock) -> R,
+) -> Option<R> {
+    let p = theme::p();
+    let area = egui::Area::new(egui::Id::unique(id)).order(egui::Order::Middle).fixed_pos(rect.min).movable(false).constrain(false);
+    if !dock.open {
+        let name = title.to_owned();
+        area.show(ctx, |ui| {
+            let (r, resp) = ui.allocate_exact_size(Vec2::splat(ICON), Sense::click());
+            paint_card(ui, r, 12, resp.hovered());
+            egui::Image::new(icon).tint(p.text).paint_at(ui, Rect::from_center_size(r.center(), Vec2::splat(17.0)));
+            if resp.hovered() {
+                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+            }
+            if resp.on_hover_text(format!("{} — {}", t("Развернуть", "Expand"), name)).clicked() {
+                dock.open = true;
+            }
+        });
+        return None;
+    }
+    let out = area.show(ctx, |ui| {
+        let (frame_rect, _) = ui.allocate_exact_size(rect.size(), Sense::hover());
+        paint_card(ui, frame_rect, RADIUS, false);
+        let margin = if header { egui::Margin { left: 10, right: 10, top: 0, bottom: 8 } } else { egui::Margin::ZERO };
+        let inner = frame_rect - margin;
+        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
+        child.set_clip_rect(frame_rect.shrink(1.0));
+        if header {
+            let (h, _) = child.allocate_exact_size(Vec2::new(inner.width(), HEADER_H), Sense::hover());
+            child.painter().text(Pos2::new(h.left() + 2.0, h.center().y), egui::Align2::LEFT_CENTER, title, theme::title(), p.text);
+            let mut tools = child.new_child(egui::UiBuilder::new().max_rect(h).layout(egui::Layout::right_to_left(egui::Align::Center)));
+            collapse_button(&mut tools, dock);
+        }
+        let r = add(&mut child, dock);
+        resize_grip(ui, frame_rect, edge, dock, range);
+        r
+    });
+    Some(out.inner)
+}
+
+/// Кнопка «свернуть панель» для своего заголовка.
+pub fn collapse_button(ui: &mut Ui, dock: &mut Dock) {
+    if icons::button(ui, icons::MINIMIZE, t("Свернуть панель", "Collapse panel")).clicked() {
+        dock.open = false;
+    }
+}
+
+/// Карточка панели: фон `panel`, кольцо, мягкая тень.
+fn paint_card(ui: &Ui, r: Rect, radius: u8, hot: bool) {
+    let p = theme::p();
+    let shadow = egui::Shadow { offset: [0, 10], blur: 30, spread: 0, color: Color32::from_black_alpha(if theme::is_light() { 38 } else { 120 }) };
+    ui.painter().add(shadow.as_shape(r, CornerRadius::same(radius)));
+    let fill = if hot { p.row_hover } else { p.panel };
+    let ring = if theme::is_light() { Color32::from_black_alpha(26) } else { Color32::from_white_alpha(26) };
+    ui.painter().rect(r, CornerRadius::same(radius), fill, Stroke::new(1.0, ring), egui::StrokeKind::Inside);
+}
+
+/// Полоса у внутреннего края: тянуть — менять ширину (у нижней панели — высоту).
+fn resize_grip(ui: &mut Ui, r: Rect, edge: Edge, dock: &mut Dock, range: RangeInclusive<f32>) {
+    let grip = match edge {
+        Edge::Left => Rect::from_min_max(Pos2::new(r.right() - GRIP, r.top() + RADIUS as f32), Pos2::new(r.right(), r.bottom() - RADIUS as f32)),
+        Edge::Right => Rect::from_min_max(Pos2::new(r.left(), r.top() + RADIUS as f32), Pos2::new(r.left() + GRIP, r.bottom() - RADIUS as f32)),
+        Edge::Bottom => Rect::from_min_max(Pos2::new(r.left() + RADIUS as f32, r.top()), Pos2::new(r.right() - RADIUS as f32, r.top() + GRIP)),
+    };
+    let resp = ui.interact(grip, ui.scope_id().with("float-grip"), Sense::drag());
+    if resp.hovered() || resp.dragged() {
+        ui.ctx().set_cursor_icon(if edge == Edge::Bottom { CursorIcon::ResizeVertical } else { CursorIcon::ResizeHorizontal });
+    }
+    if resp.dragged() {
+        let d = resp.drag_delta();
+        let delta = match edge {
+            Edge::Left => d.x,
+            Edge::Right => -d.x,
+            Edge::Bottom => -d.y,
+        };
+        dock.size = (dock.size + delta).clamp(*range.start(), *range.end());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn area() -> Rect {
+        Rect::from_min_size(Pos2::ZERO, Vec2::new(1200.0, 800.0))
+    }
+
+    #[test]
+    fn open_panels_leave_free_middle() {
+        let p = place(area(), Dock::new(280.0), Dock::new(350.0), Some(Dock::new(300.0)));
+        assert_eq!(p.left, Rect::from_min_max(Pos2::new(10.0, 10.0), Pos2::new(290.0, 480.0)));
+        assert_eq!(p.right, Rect::from_min_max(Pos2::new(840.0, 10.0), Pos2::new(1190.0, 480.0)));
+        assert_eq!(p.bottom, Some(Rect::from_min_max(Pos2::new(10.0, 490.0), Pos2::new(1190.0, 790.0))));
+        assert_eq!(p.free, Rect::from_min_max(Pos2::new(290.0, 0.0), Pos2::new(840.0, 490.0)));
+    }
+
+    #[test]
+    fn collapsed_panels_become_corner_icons() {
+        let shut = Dock { open: false, size: 280.0 };
+        let p = place(area(), shut, shut, Some(shut));
+        assert_eq!(p.left, Rect::from_min_size(Pos2::new(10.0, 10.0), Vec2::splat(ICON)));
+        assert_eq!(p.right, Rect::from_min_size(Pos2::new(1150.0, 10.0), Vec2::splat(ICON)));
+        assert_eq!(p.bottom, Some(Rect::from_min_size(Pos2::new(10.0, 750.0), Vec2::splat(ICON))));
+        assert_eq!(p.free, Rect::from_min_max(Pos2::ZERO, Pos2::new(1150.0, 800.0)));
+    }
+}
