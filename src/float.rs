@@ -142,6 +142,90 @@ pub fn panel<R>(
     Some(out.inner)
 }
 
+/// Кнопка полосы разделов: значок, подсказка, доступна ли.
+pub struct DockItem<'a> {
+    pub icon: ImageSource<'static>,
+    pub title: &'a str,
+    pub enabled: bool,
+}
+
+/// Ширина полосы разделов.
+pub const STRIP_W: f32 = 40.0;
+
+/// Вертикальная полоса кнопок разделов (у левого края «Свойств»): щелчок открывает раздел во
+/// всплывающей панели, повторный — закрывает. Открыт не больше одного (`open`). Возвращает
+/// прямоугольник полосы.
+pub fn strip(ctx: &egui::Context, id: &str, pos: Pos2, items: &[DockItem<'_>], open: &mut Option<usize>) -> Rect {
+    let p = theme::p();
+    if open.is_some_and(|i| items.get(i).is_none_or(|it| !it.enabled)) {
+        *open = None;
+    }
+    let h = 8.0 + items.len() as f32 * 34.0;
+    let rect = Rect::from_min_size(pos, Vec2::new(STRIP_W, h));
+    egui::Area::new(egui::Id::unique(id)).order(egui::Order::Middle).fixed_pos(pos).movable(false).constrain(false).show(ctx, |ui| {
+        let (r, _) = ui.allocate_exact_size(rect.size(), Sense::hover());
+        paint_card(ui, r, 12, false);
+        for (i, it) in items.iter().enumerate() {
+            let b = Rect::from_min_size(Pos2::new(r.left() + 4.0, r.top() + 4.0 + i as f32 * 34.0), Vec2::splat(32.0));
+            let resp = ui.interact(b, ui.scope_id().with(i), if it.enabled { Sense::click() } else { Sense::hover() });
+            let on = *open == Some(i);
+            if on {
+                ui.painter().rect_filled(b, theme::RADIUS + 1, p.selection);
+            } else if resp.hovered() && it.enabled {
+                ui.painter().rect_filled(b, theme::RADIUS + 1, p.button_hover);
+            }
+            let tint = if !it.enabled {
+                p.text_weak.gamma_multiply(0.45)
+            } else if on {
+                p.accent
+            } else {
+                p.text
+            };
+            egui::Image::new(it.icon.clone()).tint(tint).paint_at(ui, Rect::from_center_size(b.center(), Vec2::splat(17.0)));
+            if resp.on_hover_text(it.title).clicked() {
+                *open = if on { None } else { Some(i) };
+            }
+        }
+    });
+    rect
+}
+
+/// Всплывающая панель раздела слева от полосы: верх — вровень с `anchor`, ширина `width`,
+/// высота по содержимому, но не ниже `max_bottom`. Карточки внутри рисуются плоско
+/// ([`crate::controls::flat_cards`]): заголовок карточки становится заголовком панели.
+pub fn popover<R>(ctx: &egui::Context, id: &str, anchor: Rect, width: f32, max_bottom: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let pos = Pos2::new(anchor.left() - GAP - width, anchor.top());
+    let max_h = (max_bottom - pos.y).max(120.0);
+    egui::Area::new(egui::Id::unique(id))
+        .order(egui::Order::Middle)
+        .fixed_pos(pos)
+        .movable(false)
+        .constrain(false)
+        .show(ctx, |ui| {
+            let p = theme::p();
+            let ring = if theme::is_light() { Color32::from_black_alpha(26) } else { Color32::from_white_alpha(26) };
+            egui::Frame::new()
+                .fill(p.panel)
+                .corner_radius(CornerRadius::same(RADIUS))
+                .stroke(Stroke::new(1.0, ring))
+                .shadow(egui::Shadow { offset: [0, 10], blur: 30, spread: 0, color: Color32::from_black_alpha(if theme::is_light() { 38 } else { 120 }) })
+                .inner_margin(egui::Margin { left: 12, right: 10, top: 0, bottom: 10 })
+                .show(ui, |ui| {
+                    ui.set_width(width - 22.0);
+                    egui::ScrollArea::vertical()
+                        .max_height(max_h - 10.0)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            crate::controls::flat_cards(ctx, || add(ui))
+                        })
+                        .inner
+                })
+                .inner
+        })
+        .inner
+}
+
 /// Кнопка «свернуть панель» для своего заголовка.
 pub fn collapse_button(ui: &mut Ui, dock: &mut Dock) {
     if icons::button(ui, icons::MINIMIZE, t("Свернуть панель", "Collapse panel")).clicked() {

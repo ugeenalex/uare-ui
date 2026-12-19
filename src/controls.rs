@@ -132,6 +132,9 @@ pub fn segmented_with<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: 
 /// Карточка раздела «Свойств»: фон `card`, скругление 10, тонкое кольцо `separator`,
 /// внутри — заголовок с шевроном и содержимое. `tools` — кнопки справа в заголовке.
 pub fn card<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    if flat(ui.ctx()) {
+        return Some(flat_card(ui, title, tools, add));
+    }
     let p = theme::p();
     let r = egui::Frame::new()
         .fill(p.card)
@@ -146,6 +149,34 @@ pub fn card<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), 
         });
     ui.add_space(8.0);
     r.inner
+}
+
+fn flat_id() -> egui::Id {
+    egui::Id::unique("uare-flat-cards")
+}
+
+fn flat(ctx: &egui::Context) -> bool {
+    ctx.data(|d| d.get_temp(flat_id())).unwrap_or(false)
+}
+
+/// Карточки внутри `add` рисуются «плоско»: без рамки и шеврона, заголовок — названием окна,
+/// кнопки заголовка справа. Так раздел «Свойств» показывается во всплывающей панели.
+pub fn flat_cards<R>(ctx: &egui::Context, add: impl FnOnce() -> R) -> R {
+    let was = flat(ctx);
+    ctx.data_mut(|d| d.insert_temp(flat_id(), true));
+    let r = add();
+    ctx.data_mut(|d| d.insert_temp(flat_id(), was));
+    r
+}
+
+fn flat_card<R>(ui: &mut Ui, title: &str, tools: impl FnOnce(&mut Ui), add: impl FnOnce(&mut Ui) -> R) -> R {
+    let (h, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), crate::float::HEADER_H), Sense::hover());
+    let mut right = ui.new_child(egui::UiBuilder::new().max_rect(h).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    tools(&mut right);
+    let text_rect = Rect::from_min_max(h.min + Vec2::new(2.0, 0.0), egui::pos2(right.min_rect().left().min(h.right()) - 6.0, h.bottom()));
+    ui.painter_at(text_rect).text(text_rect.left_center(), egui::Align2::LEFT_CENTER, title, theme::title(), theme::p().text);
+    crate::widgets::fit_fields(ui);
+    add(ui)
 }
 
 /// Кнопка-подсказка «?»: по наведению показывает `text`. Ставится в угол заголовка панели
@@ -180,7 +211,8 @@ pub fn focus_ring(ui: &Ui, resp: &Response) {
 pub fn switch_row(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
-        ui.label(label);
+        let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
+        ui.label(egui::RichText::new(label).color(color));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| switch(ui, on)).inner
     })
     .inner
