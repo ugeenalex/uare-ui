@@ -1,4 +1,5 @@
-//! Темы в духе Animate: плотные панели, контрастные поля ввода, синее выделение. Тёмная и светлая.
+//! Темы в духе macOS: спокойные серые панели, скруглённые элементы, синий акцент, шрифт Inter.
+//! Тёмная и светлая.
 //! Все цвета интерфейса берутся только отсюда (`UI_GUIDELINES.md`, §2).
 
 use egui::{Color32, CornerRadius, Margin, Stroke, Style, Theme, Visuals};
@@ -15,6 +16,8 @@ pub struct Palette {
     pub header: Color32,
     /// Поля ввода.
     pub field: Color32,
+    /// Карточка: фон разделов «Свойств», всплывающих окон и плавающих панелей.
+    pub card: Color32,
     pub button: Color32,
     pub button_hover: Color32,
     /// Обводка кнопки под курсором.
@@ -62,81 +65,83 @@ pub struct Palette {
 }
 
 pub const DARK: Palette = Palette {
-    bg: Color32::from_rgb(30, 31, 34),
-    panel: Color32::from_rgb(36, 37, 40),
-    header: Color32::from_rgb(44, 45, 49),
-    field: Color32::from_rgb(20, 21, 23),
-    button: Color32::from_rgb(52, 53, 58),
-    button_hover: Color32::from_rgb(64, 66, 72),
-    button_stroke: Color32::from_rgb(80, 82, 90),
-    text: Color32::from_rgb(226, 227, 230),
-    text_weak: Color32::from_rgb(150, 152, 158),
-    selection: Color32::from_rgb(36, 56, 104),
-    accent: Color32::from_rgb(74, 125, 255),
-    separator: Color32::from_rgb(56, 57, 62),
-    faint: Color32::from_rgb(40, 41, 45),
-    row: Color32::from_rgb(33, 34, 37),
-    row_hover: Color32::from_rgb(42, 43, 48),
-    viewport: Color32::from_gray(30),
-    canvas: Color32::from_gray(46),
-    canvas_off: Color32::from_gray(36),
-    canvas_stroke: Color32::from_gray(110),
-    canvas_stroke_off: Color32::from_gray(70),
+    bg: Color32::from_rgb(30, 30, 30),
+    panel: Color32::from_rgb(37, 37, 38),
+    header: Color32::from_rgb(42, 42, 44),
+    field: Color32::from_rgb(28, 28, 30),
+    card: Color32::from_rgb(44, 44, 46),
+    button: Color32::from_rgb(58, 58, 60),
+    button_hover: Color32::from_rgb(72, 72, 74),
+    button_stroke: Color32::from_rgb(84, 84, 88),
+    text: Color32::from_rgb(242, 242, 247),
+    text_weak: Color32::from_rgb(152, 152, 157),
+    selection: Color32::from_rgb(29, 64, 99),
+    accent: Color32::from_rgb(10, 132, 255),
+    separator: Color32::from_rgb(57, 57, 58),
+    faint: Color32::from_rgb(41, 41, 43),
+    row: Color32::from_rgb(37, 37, 38),
+    row_hover: Color32::from_rgb(48, 48, 51),
+    viewport: Color32::from_gray(24),
+    canvas: Color32::from_gray(42),
+    canvas_off: Color32::from_gray(33),
+    canvas_stroke: Color32::from_gray(100),
+    canvas_stroke_off: Color32::from_gray(64),
     viewport_text: Color32::from_gray(140),
     handle_fill: Color32::from_gray(25),
     gizmo: Color32::from_rgb(255, 200, 60),
-    ruler_bg: Color32::from_gray(24),
+    ruler_bg: Color32::from_rgb(32, 32, 34),
     ruler_fg: Color32::from_gray(140),
-    grid_bg: Color32::from_rgb(29, 30, 33),
-    grid_band: Color32::from_rgb(35, 36, 40),
-    grid_line: Color32::from_rgb(24, 25, 27),
+    grid_bg: Color32::from_rgb(31, 31, 33),
+    grid_band: Color32::from_rgb(36, 36, 38),
+    grid_line: Color32::from_rgb(25, 25, 26),
     tick: Color32::from_gray(90),
-    tween: Color32::from_rgb(38, 120, 108),
-    key_cell: Color32::from_rgb(120, 122, 128),
-    key_dot: Color32::from_gray(15),
+    tween: Color32::from_rgb(47, 111, 104),
+    key_cell: Color32::from_rgb(142, 142, 147),
+    key_dot: Color32::from_rgb(28, 28, 30),
     hold_bar: Color32::from_gray(110),
-    scroll_track: Color32::from_gray(58),
+    scroll_track: Color32::from_gray(44),
     scroll_thumb: Color32::from_gray(80),
     scroll_thumb_hot: Color32::from_gray(110),
 };
 
 pub const LIGHT: Palette = Palette {
-    bg: Color32::from_rgb(214, 216, 220),
-    panel: Color32::from_rgb(236, 237, 240),
-    header: Color32::from_rgb(224, 226, 230),
+    bg: Color32::from_rgb(245, 245, 247),
+    panel: Color32::from_rgb(236, 236, 238),
+    header: Color32::from_rgb(228, 228, 231),
     field: Color32::from_rgb(255, 255, 255),
-    button: Color32::from_rgb(212, 215, 221),
-    button_hover: Color32::from_rgb(206, 209, 216),
-    button_stroke: Color32::from_rgb(160, 164, 172),
-    text: Color32::from_rgb(30, 31, 34),
-    text_weak: Color32::from_rgb(100, 103, 110),
-    selection: Color32::from_rgb(200, 216, 255),
-    accent: Color32::from_rgb(40, 100, 235),
-    separator: Color32::from_rgb(204, 206, 212),
-    faint: Color32::from_rgb(228, 230, 234),
-    row: Color32::from_rgb(244, 245, 247),
-    row_hover: Color32::from_rgb(226, 229, 235),
-    viewport: Color32::from_gray(196),
-    canvas: Color32::from_gray(238),
-    canvas_off: Color32::from_gray(214),
-    canvas_stroke: Color32::from_gray(120),
-    canvas_stroke_off: Color32::from_gray(165),
-    viewport_text: Color32::from_gray(80),
+    card: Color32::from_rgb(255, 255, 255),
+    button: Color32::from_rgb(227, 227, 232),
+    button_hover: Color32::from_rgb(216, 216, 221),
+    button_stroke: Color32::from_rgb(199, 199, 204),
+    text: Color32::from_rgb(29, 29, 31),
+    text_weak: Color32::from_rgb(110, 110, 115),
+    selection: Color32::from_rgb(198, 218, 241),
+    accent: Color32::from_rgb(0, 122, 255),
+    separator: Color32::from_rgb(215, 215, 217),
+    faint: Color32::from_rgb(242, 242, 244),
+    row: Color32::from_rgb(236, 236, 238),
+    row_hover: Color32::from_rgb(226, 226, 231),
+    viewport: Color32::from_rgb(216, 216, 220),
+    canvas: Color32::from_rgb(244, 244, 246),
+    canvas_off: Color32::from_rgb(226, 226, 230),
+    canvas_stroke: Color32::from_gray(140),
+    canvas_stroke_off: Color32::from_gray(175),
+    viewport_text: Color32::from_gray(90),
     handle_fill: Color32::from_gray(250),
     gizmo: Color32::from_rgb(235, 140, 0),
-    ruler_bg: Color32::from_gray(226),
-    ruler_fg: Color32::from_gray(95),
-    grid_bg: Color32::from_rgb(248, 249, 251),
-    grid_band: Color32::from_rgb(236, 238, 242),
-    grid_line: Color32::from_rgb(216, 218, 223),
-    tick: Color32::from_gray(150),
-    tween: Color32::from_rgb(150, 208, 198),
-    key_cell: Color32::from_rgb(160, 163, 170),
-    key_dot: Color32::from_gray(35),
-    hold_bar: Color32::from_gray(120),
-    scroll_track: Color32::from_gray(215),
-    scroll_thumb: Color32::from_gray(175),
-    scroll_thumb_hot: Color32::from_gray(140),
+    ruler_bg: Color32::from_rgb(233, 233, 236),
+    ruler_fg: Color32::from_gray(100),
+    grid_bg: Color32::from_rgb(250, 250, 252),
+    grid_band: Color32::from_rgb(240, 240, 243),
+    grid_line: Color32::from_rgb(226, 226, 230),
+    tick: Color32::from_gray(160),
+    tween: Color32::from_rgb(169, 220, 211),
+    key_cell: Color32::from_rgb(154, 154, 160),
+    key_dot: Color32::from_rgb(255, 255, 255),
+    hold_bar: Color32::from_gray(130),
+    scroll_track: Color32::from_gray(226),
+    scroll_thumb: Color32::from_gray(190),
+    scroll_thumb_hot: Color32::from_gray(150),
 };
 
 // Смысловые цвета — одинаковы в обеих темах.
@@ -168,18 +173,34 @@ pub fn is_light() -> bool {
     LIGHT_ON.load(Ordering::Relaxed)
 }
 
-/// Два размера шрифта во всём интерфейсе: заголовки и основной текст.
-pub const TITLE_SIZE: f32 = 15.0;
-pub const BODY_SIZE: f32 = 13.5;
+/// Два размера шрифта во всём интерфейсе: заголовки (полужирные) и основной текст.
+pub const TITLE_SIZE: f32 = 13.5;
+pub const BODY_SIZE: f32 = 13.0;
 
+/// Начертания Inter сверх обычного: средний (активная вкладка, кнопки) и полужирный (заголовки).
+pub const MEDIUM: &str = "Inter Medium";
+pub const SEMIBOLD: &str = "Inter SemiBold";
+
+/// Заголовок панели или раздела.
 pub fn title() -> egui::FontId {
-    egui::FontId::proportional(TITLE_SIZE)
+    egui::FontId::new(TITLE_SIZE, egui::FontFamily::Name(SEMIBOLD.into()))
 }
 
 pub fn body() -> egui::FontId {
     egui::FontId::proportional(BODY_SIZE)
 }
 
+/// Основной текст средним начертанием.
+pub fn medium() -> egui::FontId {
+    egui::FontId::new(BODY_SIZE, egui::FontFamily::Name(MEDIUM.into()))
+}
+
+/// Подпись раздела «Свойств»: мельче основного, полужирная.
+pub fn section_title() -> egui::FontId {
+    egui::FontId::new(12.0, egui::FontFamily::Name(SEMIBOLD.into()))
+}
+
+/// Числа в полях: JetBrains Mono.
 pub fn mono() -> egui::FontId {
     egui::FontId::monospace(BODY_SIZE)
 }
@@ -191,9 +212,15 @@ pub const LABEL_W: f32 = 104.0;
 /// Высота строки слоя.
 pub const LAYER_H: f32 = 34.0;
 
+/// Скругления: элементы управления, карточки, окна.
+pub const RADIUS: u8 = 6;
+pub const CARD_RADIUS: u8 = 9;
+pub const WINDOW_RADIUS: u8 = 10;
+
 /// Включает тему; вызывать при старте и при смене в настройках.
 pub fn apply(ctx: &egui::Context, light: bool) {
     LIGHT_ON.store(light, Ordering::Relaxed);
+    ctx.set_fonts(fonts());
     let theme = if light { Theme::Light } else { Theme::Dark };
     ctx.set_theme(theme);
     ctx.style_mut_of(theme, |s| configure(s, light));
@@ -201,45 +228,76 @@ pub fn apply(ctx: &egui::Context, light: bool) {
     ctx.options_mut(|o| o.zoom_with_keyboard = false);
 }
 
+/// Шрифты интерфейса: Inter (три начертания) и JetBrains Mono, оба под лицензией OFL
+/// (`assets/fonts`). Встроенные шрифты egui остаются запасными — для эмодзи и редких знаков.
+pub fn fonts() -> egui::FontDefinitions {
+    use egui::{FontData, FontFamily};
+    use std::sync::Arc;
+    let mut f = egui::FontDefinitions::default();
+    let faces: [(&str, &'static [u8]); 4] = [
+        ("Inter", include_bytes!("../assets/fonts/Inter-Regular.ttf")),
+        (MEDIUM, include_bytes!("../assets/fonts/Inter-Medium.ttf")),
+        (SEMIBOLD, include_bytes!("../assets/fonts/Inter-SemiBold.ttf")),
+        ("JetBrains Mono", include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf")),
+    ];
+    for (name, bytes) in faces {
+        f.font_data.insert(name.to_owned(), Arc::new(FontData::from_static(bytes)));
+    }
+    let fallback = f.families.get(&FontFamily::Proportional).cloned().unwrap_or_default();
+    let with = |first: &str| std::iter::once(first.to_owned()).chain(fallback.iter().cloned()).collect::<Vec<_>>();
+    f.families.insert(FontFamily::Proportional, with("Inter"));
+    f.families.insert(FontFamily::Name(MEDIUM.into()), with(MEDIUM));
+    f.families.insert(FontFamily::Name(SEMIBOLD.into()), with(SEMIBOLD));
+    f.families.entry(FontFamily::Monospace).or_default().insert(0, "JetBrains Mono".to_owned());
+    f
+}
+
 fn configure(style: &mut Style, light: bool) {
     let c = if light { &LIGHT } else { &DARK };
     use egui::{FontFamily, FontId, TextStyle};
     style.text_styles = [
-        (TextStyle::Heading, FontId::new(TITLE_SIZE, FontFamily::Proportional)),
+        (TextStyle::Heading, title()),
         (TextStyle::Body, FontId::new(BODY_SIZE, FontFamily::Proportional)),
         (TextStyle::Button, FontId::new(BODY_SIZE, FontFamily::Proportional)),
-        (TextStyle::Small, FontId::new(BODY_SIZE, FontFamily::Proportional)),
-        (TextStyle::Monospace, FontId::new(BODY_SIZE, FontFamily::Monospace)),
+        (TextStyle::Small, FontId::new(12.0, FontFamily::Proportional)),
+        (TextStyle::Monospace, FontId::new(BODY_SIZE - 0.5, FontFamily::Monospace)),
     ]
     .into();
-    let r = CornerRadius::same(4);
+    let r = CornerRadius::same(RADIUS);
     let s = &mut style.spacing;
     s.item_spacing = egui::vec2(6.0, 6.0);
     s.button_padding = egui::vec2(10.0, 4.0);
     s.interact_size = egui::vec2(28.0, 26.0);
-    s.window_margin = Margin::same(10);
+    s.window_margin = Margin::same(12);
     s.menu_margin = Margin::same(6);
     s.indent = 16.0;
     s.combo_width = 120.0;
-    // полосы прокрутки всегда видны и не перекрывают содержимое
+    // полосы прокрутки тонкие, всегда видны и не перекрывают содержимое
     s.scroll = egui::style::ScrollStyle::solid();
+    s.scroll.bar_width = 8.0;
+    s.scroll.handle_min_length = 24.0;
 
     let v: &mut Visuals = &mut style.visuals;
     v.dark_mode = !light;
     v.panel_fill = c.panel;
-    v.window_fill = c.panel;
+    v.window_fill = c.card;
     v.extreme_bg_color = c.field;
     v.text_edit_bg_color = Some(c.field);
     v.faint_bg_color = c.faint;
     v.code_bg_color = c.field;
     v.window_stroke = Stroke::new(1.0, c.separator);
-    v.window_corner_radius = CornerRadius::same(6);
-    v.menu_corner_radius = CornerRadius::same(6);
+    v.window_corner_radius = CornerRadius::same(WINDOW_RADIUS);
+    v.menu_corner_radius = CornerRadius::same(CARD_RADIUS);
+    v.window_shadow = egui::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if light { 40 } else { 110 }) };
+    v.popup_shadow = egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if light { 32 } else { 90 }) };
+    // выделение — «таблетка» цвета акцента без обводки; текст на ней остаётся обычным
     v.selection.bg_fill = c.selection;
-    v.selection.stroke = Stroke::new(1.0, c.accent);
+    v.selection.stroke = Stroke::new(1.0, c.text);
     v.hyperlink_color = c.accent;
     v.indent_has_left_vline = false;
     v.slider_trailing_fill = true;
+    v.handle_shape = egui::style::HandleShape::Circle;
+    v.collapsing_header_frame = false;
 
     let w = &mut v.widgets;
     w.noninteractive.bg_fill = c.panel;
@@ -256,6 +314,6 @@ fn configure(style: &mut Style, light: bool) {
         wv.bg_stroke = Stroke::NONE;
         wv.fg_stroke = Stroke::new(1.0, c.text);
     }
-    w.hovered.bg_stroke = Stroke::new(1.0, c.button_stroke);
+    // рамка только у фокуса: тонкая, цвета акцента
     w.active.bg_stroke = Stroke::new(1.0, c.accent);
 }

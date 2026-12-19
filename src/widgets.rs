@@ -5,7 +5,7 @@ use egui::{Response, RichText, Sense, Stroke, Ui};
 use crate::icons;
 use crate::theme;
 
-/// Сворачиваемая секция: шеврон, заголовок и линия до края.
+/// Сворачиваемая секция: шеврон и полужирная подпись приглушённым цветом.
 pub fn section<R>(ui: &mut Ui, id: &str, title: &str, add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     section_tools(ui, id, title, |_| {}, add)
 }
@@ -16,7 +16,7 @@ pub fn section_tools<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&
     let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
     let open = state.is_open();
 
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 30.0), Sense::click());
     if resp.clicked() {
         state.toggle(ui);
     }
@@ -29,18 +29,11 @@ pub fn section_tools<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&
     tools(&mut tools_ui);
     let tools_left = if tools_ui.min_rect().width() > 1.0 { tools_ui.min_rect().left() - 8.0 } else { rect.right() - 4.0 };
 
-    let painter = ui.painter_at(rect);
     let src = if open { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT };
-    let icon_rect = egui::Rect::from_center_size(rect.left_center() + egui::vec2(10.0, 0.0), egui::vec2(14.0, 14.0));
+    let icon_rect = egui::Rect::from_center_size(rect.left_center() + egui::vec2(8.0, 0.0), egui::vec2(12.0, 12.0));
     egui::Image::new(src).tint(theme::p().text_weak).paint_at(ui, icon_rect);
-    let galley = painter.layout_no_wrap(title.to_owned(), theme::title(), theme::p().text);
-    let text_pos = rect.left_center() + egui::vec2(24.0, -galley.size().y * 0.5);
-    let text_w = galley.size().x;
-    painter.galley(text_pos, galley, theme::p().text);
-    let line_x = text_pos.x + text_w + 10.0;
-    if line_x < tools_left {
-        painter.line_segment([egui::pos2(line_x, rect.center().y), egui::pos2(tools_left, rect.center().y)], Stroke::new(1.0, theme::p().separator));
-    }
+    let text_rect = egui::Rect::from_min_max(rect.min + egui::vec2(20.0, 0.0), egui::pos2(tools_left, rect.bottom()));
+    ui.painter_at(text_rect).text(text_rect.left_center(), egui::Align2::LEFT_CENTER, title, theme::section_title(), theme::p().text_weak);
     state.store(ui.ctx());
 
     if open {
@@ -160,15 +153,9 @@ pub fn icon_toggle(ui: &mut Ui, src: egui::ImageSource<'static>, on: bool, hint:
     ui.add(egui::Button::image(img).frame(false).min_size(egui::vec2(24.0, 24.0))).on_hover_text(hint)
 }
 
-/// Заголовок панели: тёмная полоса во всю ширину с синим акцентом слева.
+/// Заголовок панели: полужирное название на фоне панели, без полосы.
 pub fn panel_header(ui: &mut Ui, title: &str) {
-    let full = ui.max_rect();
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 32.0), Sense::hover());
-    // полоса выходит за внутренние отступы панели
-    let bar = egui::Rect::from_min_max(egui::pos2(full.left() - 10.0, rect.top()), egui::pos2(full.right() + 10.0, rect.bottom()));
-    let p = ui.painter();
-    p.rect_filled(bar, 0.0, theme::p().header);
-    p.rect_filled(egui::Rect::from_min_size(bar.min, egui::vec2(3.0, bar.height())), 0.0, theme::p().accent);
-    p.text(egui::pos2(rect.left() + 2.0, rect.center().y), egui::Align2::LEFT_CENTER, title, crate::theme::title(), theme::p().text);
-    ui.add_space(4.0);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), Sense::hover());
+    ui.painter().text(egui::pos2(rect.left() + 2.0, rect.center().y), egui::Align2::LEFT_CENTER, title, theme::title(), theme::p().text);
+    ui.add_space(2.0);
 }

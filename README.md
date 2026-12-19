@@ -10,3 +10,5 @@ uare-ui = { git = "https://github.com/ugeenalex/uare-ui", tag = "v0.1.0" }
 ```
 
 Иконки — [Tabler Icons](https://github.com/tabler/tabler-icons), Paweł Kuna, MIT (`assets/icons/LICENSE`).
+
+Шрифты — [Inter](https://github.com/rsms/inter) и [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), SIL Open Font License 1.1 (`assets/fonts/OFL-*.txt`). Встроены начертания Inter Regular / Medium / SemiBold и JetBrains Mono Regular, урезанные до латиницы, кириллицы и знаков интерфейса.

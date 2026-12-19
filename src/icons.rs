@@ -34,10 +34,10 @@ pub fn image(src: ImageSource<'static>, ui: &Ui) -> Image<'static> {
     Image::new(src).fit_to_exact_size(egui::vec2(16.0, 16.0)).tint(ui.visuals().text_color())
 }
 
-/// Кнопка-иконка с подсказкой.
+/// Кнопка-иконка с подсказкой: без рамки, подложка появляется под курсором.
 pub fn button(ui: &mut Ui, src: ImageSource<'static>, hint: &str) -> Response {
     let img = image(src, ui);
-    ui.add(egui::Button::image(img)).on_hover_text(hint)
+    ui.add(egui::Button::image(img).frame_when_inactive(false).min_size(egui::vec2(26.0, 26.0))).on_hover_text(hint)
 }
 
 /// Кнопка-иконка с подписью.
@@ -46,12 +46,18 @@ pub fn button_text(ui: &mut Ui, src: ImageSource<'static>, text: &str) -> Respon
     ui.add(egui::Button::image_and_text(img, text))
 }
 
-/// Переключатель-иконка: во включённом состоянии подсвечен `selection`.
+/// Переключатель-иконка: включённый — значок цвета акцента на подложке `selection`.
 pub fn toggle(ui: &mut Ui, on: &mut bool, src: ImageSource<'static>, hint: &str) -> Response {
-    let img = image(src, ui);
-    let r = ui.add(egui::Button::image(img).selected(*on)).on_hover_text(hint);
+    let r = toggle_button(ui, *on, src, hint);
     if r.clicked() {
         *on = !*on;
     }
     r
+}
+
+/// То же, что [`toggle`], но состояние меняет вызывающий.
+pub fn toggle_button(ui: &mut Ui, on: bool, src: ImageSource<'static>, hint: &str) -> Response {
+    let tint = if on { crate::theme::p().accent } else { ui.visuals().text_color() };
+    let img = Image::new(src).fit_to_exact_size(egui::vec2(16.0, 16.0)).tint(tint);
+    ui.add(egui::Button::image(img).selected(on).frame_when_inactive(on).min_size(egui::vec2(26.0, 26.0))).on_hover_text(hint)
 }
