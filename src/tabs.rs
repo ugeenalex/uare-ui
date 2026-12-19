@@ -27,15 +27,16 @@ pub const TAB_H: f32 = 30.0;
 const TAB_MAX_W: f32 = 260.0;
 const CLOSE: f32 = 18.0;
 
-/// Полоса вкладок с кнопкой «+» в конце.
-pub fn bar(ui: &mut egui::Ui, tabs: &[TabInfo], active: usize) -> Option<TabAction> {
+/// Полоса вкладок с кнопкой «+» в конце. `active: None` — открыт стартовый экран:
+/// ни одна вкладка не подсвечена, вместо неё подсвечен «+».
+pub fn bar(ui: &mut egui::Ui, tabs: &[TabInfo], active: Option<usize>) -> Option<TabAction> {
     let mut action = None;
     let scroll = egui::ScrollArea::horizontal().id_salt("tabs").scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden);
     scroll.show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 1.0;
             for (i, info) in tabs.iter().enumerate() {
-                if let Some(hit) = tab(ui, info, i == active) {
+                if let Some(hit) = tab(ui, info, active == Some(i)) {
                     action = Some(match hit {
                         Hit::Select => TabAction::Select(i),
                         Hit::Close => TabAction::Close(i),
@@ -43,7 +44,8 @@ pub fn bar(ui: &mut egui::Ui, tabs: &[TabInfo], active: usize) -> Option<TabActi
                 }
             }
             ui.add_space(4.0);
-            if icons::button(ui, icons::PLUS, t("Новая вкладка (Ctrl+N)", "New tab (Ctrl+N)")).clicked() {
+            let plus = egui::Button::image(icons::image(icons::PLUS, ui)).selected(active.is_none());
+            if ui.add(plus).on_hover_text(t("Новая вкладка (Ctrl+N)", "New tab (Ctrl+N)")).clicked() {
                 action = Some(TabAction::New);
             }
         });
