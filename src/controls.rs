@@ -194,10 +194,23 @@ pub fn help(ui: &mut Ui, text: &str) -> Response {
     })
 }
 
-/// Ползунок: заливка до ручки цвета акцента (а не `selection`). Тонкая дорожка и круглая
-/// ручка заданы темой для всех ползунков. Действует внутри текущего `ui` (вызывайте в `ui.scope`).
+/// Ползунок: заливка до ручки цвета акцента (а не `selection`), ручка ~13 px вместо 21.
+/// Тонкая дорожка и круглая форма ручки заданы темой для всех ползунков. Действует внутри
+/// текущего `ui` (вызывайте в `ui.scope` или в строке свойства).
+///
+/// Ручку egui рисует радиусом «2/5 высоты ползунка + expansion». Высоту трогать нельзя — по ней
+/// выравнивается поле значения рядом, поэтому ручку уменьшает отрицательный `expansion`, а
+/// кнопки и поля в той же строке, которые тоже рисуются с `expansion`, получают столько же
+/// внутреннего отступа сверху: их видимый размер не меняется.
 pub fn slider_style(ui: &mut Ui) {
-    ui.style_mut().visuals.selection.bg_fill = theme::p().accent;
+    const SHRINK: f32 = 4.0;
+    let s = ui.style_mut();
+    s.visuals.selection.bg_fill = theme::p().accent;
+    s.spacing.button_padding += Vec2::splat(SHRINK);
+    let w = &mut s.visuals.widgets;
+    for wv in [&mut w.inactive, &mut w.hovered, &mut w.active, &mut w.open] {
+        wv.expansion = -SHRINK;
+    }
 }
 
 /// Тонкое кольцо фокуса вокруг поля: 2 px цвета акцента.

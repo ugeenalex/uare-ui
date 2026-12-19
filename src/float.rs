@@ -193,10 +193,14 @@ pub fn strip(ctx: &egui::Context, id: &str, pos: Pos2, items: &[DockItem<'_>], o
 /// Всплывающая панель раздела слева от полосы: верх — вровень с `anchor`, ширина `width`,
 /// высота по содержимому, но не ниже `max_bottom`. Карточки внутри рисуются плоско
 /// ([`crate::controls::flat_cards`]): заголовок карточки становится заголовком панели.
-pub fn popover<R>(ctx: &egui::Context, id: &str, anchor: Rect, width: f32, max_bottom: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
+///
+/// `key` — какой раздел открыт: у каждого своя область, чтобы размер прошлого раздела не
+/// ограничивал новый.
+#[allow(clippy::too_many_arguments)]
+pub fn popover<R>(ctx: &egui::Context, id: &str, key: usize, anchor: Rect, width: f32, max_bottom: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     let pos = Pos2::new(anchor.left() - GAP - width, anchor.top());
     let max_h = (max_bottom - pos.y).max(120.0);
-    egui::Area::new(egui::Id::unique(id))
+    egui::Area::new(egui::Id::unique(id).with(key))
         .order(egui::Order::Middle)
         .fixed_pos(pos)
         .movable(false)
@@ -211,12 +215,18 @@ pub fn popover<R>(ctx: &egui::Context, id: &str, anchor: Rect, width: f32, max_b
                 .shadow(egui::Shadow { offset: [0, 10], blur: 30, spread: 0, color: Color32::from_black_alpha(if theme::is_light() { 38 } else { 120 }) })
                 .inner_margin(egui::Margin { left: 12, right: 10, top: 0, bottom: 10 })
                 .show(ui, |ui| {
-                    ui.set_width(width - 22.0);
+                    // область помнит размер прошлого кадра как предел: снимаем его, иначе
+                    // выросшее содержимое уходит в прокрутку
+                    let inner_w = width - 22.0;
+                    ui.set_width(inner_w);
+                    ui.set_max_width(inner_w);
+                    ui.set_max_height(max_h - 10.0);
                     egui::ScrollArea::vertical()
                         .max_height(max_h - 10.0)
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
+                            // место под полосу прокрутки, чтобы панель не расширялась
+                            ui.set_width(ui.available_width() - ui.spacing().scroll.allocated_width());
                             crate::controls::flat_cards(ctx, || add(ui))
                         })
                         .inner
