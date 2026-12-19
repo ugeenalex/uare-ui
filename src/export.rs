@@ -1,0 +1,407 @@
+//! Предпросмотр экспорта: то, что будет записано, — до записи.
+//!
+//! Программа сама рендерит картинки (своим экспортным рендером, в уменьшенном размере)
+//! в фоновом потоке через [`Preview::request`]; крейт держит очередь, текстуры и рисует
+//! панель: картинка на шахматке, имя и размер файла, лента файлов, если их несколько,
+//! и воспроизведение, если файл — последовательность кадров.
+//!
+//! Запросы объединяются: пока идёт рендер, новые настройки только запоминаются, и
+//! после него рисуется последний запрос. Ползунок можно тянуть, не плодя потоков.
+
+use crate::i18n::t;
+use crate::{icons, theme};
+use egui::{Color32, ColorImage, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2};
+use std::sync::mpsc::{self, Receiver};
+
+/// Наибольшая сторона картинки предпросмотра: крупнее в окне не нужно.
+pub const PREVIEW_SIDE: u32 = 640;
+/// Ширина колонки настроек в окне экспорта.
+pub const SETTINGS_W: f32 = 320.0;
+/// Размер панели предпросмотра в окне экспорта.
+pub const PREVIEW_SIZE: Vec2 = Vec2::new(480.0, 420.0);
+
+/// Масштаб, с которым картинку стороной `side` рисовать в предпросмотре (не больше 1).
+#[must_use]
+pub fn preview_scale(side: u32) -> f32 {
+    #[allow(clippy::cast_precision_loss)]
+    let side = side.max(1) as f32;
+    (PREVIEW_SIDE as f32 / side).min(1.0)
+}
+
+/// Один файл экспорта, отрисованный программой.
+pub struct Rendered {
+    /// Имя файла (или состояния, слоя), как его увидит пользователь.
+    pub name: String,
+    /// Настоящий размер файла в пикселях.
+    pub size: [u32; 2],
+    /// Размер посчитан приблизительно (картинка уменьшалась при рендере).
+    pub approx: bool,
+    /// Картинка; несколько — последовательность кадров.
+    pub frames: Vec<ColorImage>,
+    /// Частота кадров последовательности.
+    pub fps: f32,
+}
+
+/// Результат рендера: файлы или текст ошибки.
+pub type Output = Result<Vec<Rendered>, String>;
+/// Что рендерить: выполняется в фоновом потоке.
+pub type Job = Box<dyn FnOnce() -> Output + Send>;
+
+struct Item {
+    name: String,
+    size: [u32; 2],
+    approx: bool,
+    frames: Vec<TextureHandle>,
+    fps: f32,
+}
+
+/// Состояние панели предпросмотра; живёт столько же, сколько окно экспорта.
+pub struct Preview {
+    /// Ключ настроек, которые сейчас показаны или рисуются.
+    wanted: Option<u64>,
+    /// Последний запрос, ждущий, пока освободится поток.
+    queued: Option<(u64, Job)>,
+    running: Option<(u64, Receiver<Output>)>,
+    items: Vec<Item>,
+    error: Option<String>,
+    selected: usize,
+    /// Фон шахматкой (иначе — цвет рабочей области).
+    pub checker: bool,
+    playing: bool,
+    frame: usize,
+    clock: f64,
+}
+
+impl std::fmt::Debug for Preview {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Preview").field("items", &self.items.len()).field("busy", &self.busy()).finish_non_exhaustive()
+    }
+}
+
+impl Default for Preview {
+    fn default() -> Self {
+        Self { wanted: None, queued: None, running: None, items: Vec::new(), error: None, selected: 0, checker: true, playing: true, frame: 0, clock: 0.0 }
+    }
+}
+
+impl Preview {
+    /// Просит нарисовать предпросмотр для настроек с ключом `key` (хеш всего, от чего
+    /// зависит результат). Тот же ключ повторно ничего не делает; `job` вызывается,
+    /// только когда ключ новый.
+    pub fn request(&mut self, key: u64, job: impl FnOnce() -> Job) {
+        if self.wanted == Some(key) {
+            return;
+        }
+        self.wanted = Some(key);
+        self.queued = Some((key, job()));
+    }
+
+    /// Нарисовать заново при следующем запросе, даже с прежним ключом.
+    pub fn invalidate(&mut self) {
+        self.wanted = None;
+    }
+
+    /// Идёт ли рендер.
+    #[must_use]
+    pub fn busy(&self) -> bool {
+        self.running.is_some() || self.queued.is_some()
+    }
+
+    /// Сколько файлов в последнем предпросмотре.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.items.len()
+    }
+
+    /// Забирает готовый результат и запускает очередной запрос.
+    fn poll(&mut self, ctx: &egui::Context) {
+        if let Some((key, rx)) = &self.running {
+            match rx.try_recv() {
+                Ok(result) => {
+                    if Some(*key) == self.wanted || self.queued.is_none() {
+                        self.accept(ctx, result);
+                    }
+                    self.running = None;
+                }
+                Err(mpsc::TryRecvError::Disconnected) => {
+                    self.running = None;
+                    self.error = Some(t("Не удалось построить предпросмотр", "Preview failed").to_owned());
+                }
+                Err(mpsc::TryRecvError::Empty) => {}
+            }
+        }
+        if self.running.is_none() {
+            if let Some((key, job)) = self.queued.take() {
+                let (tx, rx) = mpsc::channel();
+                let repaint = ctx.clone();
+                std::thread::spawn(move || {
+                    let _ = tx.send(job());
+                    repaint.request_repaint();
+                });
+                self.running = Some((key, rx));
+            }
+        }
+        if self.busy() {
+            ctx.request_repaint_after(std::time::Duration::from_millis(100));
+        }
+    }
+
+    fn accept(&mut self, ctx: &egui::Context, result: Output) {
+        let rendered = match result {
+            Ok(r) => {
+                self.error = None;
+                r
+            }
+            Err(e) => {
+                self.error = Some(e);
+                Vec::new()
+            }
+        };
+        // имя выбранного файла сохраняем: сменились настройки, а смотрим тот же слой
+        let keep = self.items.get(self.selected).map(|i| i.name.clone());
+        self.items = rendered
+            .into_iter()
+            .enumerate()
+            .map(|(i, r)| {
+                // мелкие картинки (пиксель-арт) увеличиваются без размытия
+                let small = r.size[0].max(r.size[1]) <= 256;
+                let opts = if small { TextureOptions::NEAREST } else { TextureOptions::LINEAR };
+                let frames = r.frames.into_iter().enumerate().map(|(f, img)| ctx.load_texture(format!("export-preview-{i}-{f}"), img, opts)).collect();
+                Item { name: r.name, size: r.size, approx: r.approx, frames, fps: r.fps }
+            })
+            .collect();
+        self.selected = keep.and_then(|n| self.items.iter().position(|i| i.name == n)).unwrap_or(0);
+        self.frame = 0;
+        self.clock = 0.0;
+    }
+
+    /// Панель предпросмотра на всё доступное место.
+    pub fn show(&mut self, ui: &mut Ui) {
+        self.poll(ui.ctx());
+        let pal = theme::p();
+        let item_count = self.items.len();
+        self.selected = self.selected.min(item_count.saturating_sub(1));
+
+        // сверху — имя, размер и управление
+        ui.horizontal(|ui| {
+            ui.set_min_height(theme::ROW_H);
+            match self.items.get(self.selected) {
+                Some(item) => {
+                    let size = format!("{}{} × {} px", if item.approx { "≈ " } else { "" }, item.size[0], item.size[1]);
+                    ui.add(egui::Label::new(RichText::new(&item.name).color(pal.text)).truncate());
+                    ui.label(RichText::new(size).font(theme::mono()).color(pal.text_weak));
+                }
+                None => {
+                    ui.label(RichText::new(t("Предпросмотр", "Preview")).color(pal.text_weak));
+                }
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.checkbox(&mut self.checker, t("шахматка", "checker"));
+                if self.items.get(self.selected).is_some_and(|i| i.frames.len() > 1) {
+                    let (icon, hint) =
+                        if self.playing { (icons::PAUSE, t("Пауза", "Pause")) } else { (icons::PLAY, t("Воспроизвести", "Play")) };
+                    if icons::button(ui, icon, hint).clicked() {
+                        self.playing = !self.playing;
+                    }
+                }
+            });
+        });
+
+        let strip_h = if item_count > 1 { 64.0 } else { 0.0 };
+        let avail = ui.available_size();
+        let area = Vec2::new(avail.x, (avail.y - strip_h).max(120.0));
+        let (rect, _) = ui.allocate_exact_size(area, Sense::hover());
+        ui.painter().rect_filled(rect, 6.0, pal.viewport);
+        self.picture(ui, rect.shrink(12.0));
+        if self.busy() {
+            let r = Rect::from_min_size(rect.right_top() + Vec2::new(-30.0, 8.0), Vec2::splat(20.0));
+            ui.put(r, egui::Spinner::new().size(16.0));
+        }
+        if item_count > 1 {
+            self.strip(ui);
+        }
+    }
+
+    fn picture(&mut self, ui: &Ui, rect: Rect) {
+        let pal = theme::p();
+        let Some(item) = self.items.get(self.selected) else {
+            let text = self.error.clone().unwrap_or_else(|| {
+                if self.busy() { t("Рисую…", "Rendering…") } else { t("Нечего экспортировать", "Nothing to export") }.to_owned()
+            });
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, text, theme::body(), pal.text_weak);
+            return;
+        };
+        let n = item.frames.len();
+        if n == 0 {
+            return;
+        }
+        if n > 1 && self.playing {
+            self.clock += f64::from(ui.input(|i| i.stable_dt).min(0.1));
+            let step = 1.0 / f64::from(item.fps.max(1.0));
+            while self.clock >= step {
+                self.clock -= step;
+                self.frame = (self.frame + 1) % n;
+            }
+            ui.ctx().request_repaint();
+        }
+        let tex = &item.frames[self.frame.min(n - 1)];
+        let image = fit(rect, tex.size_vec2(), item.size);
+        if self.checker {
+            checkerboard(ui.painter(), image);
+        }
+        ui.painter().image(tex.id(), image, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+        // граница картинки, чтобы прозрачные края были видны и без шахматки
+        ui.painter().rect_stroke(image, 0.0, Stroke::new(1.0, pal.button_stroke), StrokeKind::Outside);
+        if n > 1 {
+            let label = format!("{} / {n}", self.frame + 1);
+            ui.painter().text(rect.left_bottom() + Vec2::new(0.0, 6.0), egui::Align2::LEFT_BOTTOM, label, theme::mono(), pal.text_weak);
+        }
+    }
+
+    /// Лента файлов: миниатюры, щелчок выбирает; стрелки — соседний файл.
+    fn strip(&mut self, ui: &mut Ui) {
+        let pal = theme::p();
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            if icons::button(ui, icons::CHEVRON_LEFT, t("Предыдущий файл", "Previous file")).clicked() {
+                self.select(self.selected.saturating_sub(1));
+            }
+            ui.label(RichText::new(format!("{} / {}", self.selected + 1, self.items.len())).font(theme::mono()).color(pal.text_weak));
+            if icons::button(ui, icons::CHEVRON_RIGHT, t("Следующий файл", "Next file")).clicked() {
+                self.select((self.selected + 1).min(self.items.len() - 1));
+            }
+            egui::ScrollArea::horizontal().id_salt("export-strip").show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    let mut pick = None;
+                    for (i, item) in self.items.iter().enumerate() {
+                        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(52.0), Sense::click());
+                        let selected = i == self.selected;
+                        ui.painter().rect_filled(
+                            rect,
+                            4.0,
+                            if selected {
+                                pal.selection
+                            } else if resp.hovered() {
+                                pal.button_hover
+                            } else {
+                                pal.panel
+                            },
+                        );
+                        if let Some(tex) = item.frames.first() {
+                            let image = fit(rect.shrink(5.0), tex.size_vec2(), item.size);
+                            checkerboard(ui.painter(), image);
+                            ui.painter().image(tex.id(), image, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
+                        }
+                        if selected {
+                            ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.5, pal.accent), StrokeKind::Inside);
+                        }
+                        let resp = resp.on_hover_text(format!("{} · {} × {} px", item.name, item.size[0], item.size[1]));
+                        if resp.clicked() {
+                            pick = Some(i);
+                        }
+                    }
+                    if let Some(i) = pick {
+                        self.select(i);
+                    }
+                });
+            });
+        });
+    }
+
+    fn select(&mut self, i: usize) {
+        if i != self.selected {
+            self.selected = i;
+            self.frame = 0;
+            self.clock = 0.0;
+        }
+    }
+}
+
+/// Прямоугольник картинки внутри `area`: по центру, в пропорциях файла `size`.
+/// Мелкое увеличивается кратно (пиксель-арт), но не больше чем в 8 раз.
+fn fit(area: Rect, tex: Vec2, size: [u32; 2]) -> Rect {
+    #[allow(clippy::cast_precision_loss)]
+    let real = Vec2::new(size[0].max(1) as f32, size[1].max(1) as f32);
+    let aspect = if tex.x > 0.0 && tex.y > 0.0 { tex } else { real };
+    let k = (area.width() / aspect.x).min(area.height() / aspect.y);
+    // во сколько раз картинка на экране больше настоящей
+    let zoom = k * aspect.x / real.x;
+    let k = if zoom > 1.0 { k * zoom.floor().min(8.0) / zoom } else { k };
+    Rect::from_center_size(area.center(), aspect * k)
+}
+
+/// Шахматка под прозрачной картинкой.
+pub fn checkerboard(painter: &egui::Painter, rect: Rect) {
+    let cell = 8.0;
+    // светлая в обеих темах, как в графических редакторах: тёмный рисунок на ней виден
+    let (a, b) = (Color32::from_gray(250), Color32::from_gray(214));
+    painter.rect_filled(rect, 0.0, a);
+    #[allow(clippy::cast_possible_truncation)]
+    let (cols, rows) = ((rect.width() / cell).ceil() as i32, (rect.height() / cell).ceil() as i32);
+    for y in 0..rows {
+        for x in 0..cols {
+            if (x + y) % 2 == 0 {
+                #[allow(clippy::cast_precision_loss)]
+                let r = Rect::from_min_size(rect.min + Vec2::new(x as f32 * cell, y as f32 * cell), Vec2::splat(cell)).intersect(rect);
+                painter.rect_filled(r, 0.0, b);
+            }
+        }
+    }
+}
+
+/// Окно экспорта в две колонки: слева настройки (ширина [`SETTINGS_W`]), справа предпросмотр.
+pub fn columns(ui: &mut Ui, settings: impl FnOnce(&mut Ui), preview: impl FnOnce(&mut Ui)) {
+    ui.horizontal_top(|ui| {
+        ui.vertical(|ui| {
+            ui.set_width(SETTINGS_W);
+            settings(ui);
+        });
+        ui.add_space(8.0);
+        ui.allocate_ui_with_layout(PREVIEW_SIZE, egui::Layout::top_down(egui::Align::Min), |ui| {
+            ui.set_min_size(PREVIEW_SIZE);
+            preview(ui);
+        });
+    });
+}
+
+/// Хеш настроек для [`Preview::request`].
+#[must_use]
+pub fn key(parts: &impl std::hash::Hash) -> u64 {
+    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
+    BuildHasherDefault::<DefaultHasher>::default().hash_one(parts)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scale_never_enlarges() {
+        assert!((preview_scale(100) - 1.0).abs() < f32::EPSILON);
+        assert!((preview_scale(1280) - 0.5).abs() < 1e-6);
+    }
+
+    #[test]
+    fn small_pictures_zoom_by_whole_steps() {
+        let area = Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(400.0, 300.0));
+        let r = fit(area, Vec2::new(64.0, 64.0), [64, 64]);
+        // 300/64 = 4.69 → кратно 4
+        assert!((r.width() - 256.0).abs() < 0.01);
+        let big = fit(area, Vec2::new(640.0, 360.0), [1920, 1080]);
+        assert!((big.width() - 400.0).abs() < 0.01);
+    }
+
+    #[test]
+    fn same_key_requests_once() {
+        let mut p = Preview::default();
+        let mut calls = 0;
+        for _ in 0..3 {
+            p.request(7, || {
+                calls += 1;
+                Box::new(|| Ok(Vec::new()))
+            });
+        }
+        assert_eq!(calls, 1);
+        assert!(p.busy());
+    }
+}

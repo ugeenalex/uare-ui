@@ -5,6 +5,7 @@
 use egui::{Image, ImageSource, Response, Ui};
 
 pub const CHEVRON_RIGHT: ImageSource<'static> = egui::include_image!("../assets/icons/chevron-right.svg");
+pub const CHEVRON_LEFT: ImageSource<'static> = egui::include_image!("../assets/icons/chevron-left.svg");
 pub const CHEVRON_DOWN: ImageSource<'static> = egui::include_image!("../assets/icons/chevron-down.svg");
 pub const CHEVRON_UP: ImageSource<'static> = egui::include_image!("../assets/icons/chevron-up.svg");
 pub const CLOSE: ImageSource<'static> = egui::include_image!("../assets/icons/x.svg");
@@ -21,6 +22,8 @@ pub const DUPLICATE: ImageSource<'static> = egui::include_image!("../assets/icon
 pub const MASK: ImageSource<'static> = egui::include_image!("../assets/icons/mask.svg");
 pub const FILE: ImageSource<'static> = egui::include_image!("../assets/icons/file.svg");
 pub const SWAP: ImageSource<'static> = egui::include_image!("../assets/icons/arrows-exchange.svg");
+pub const PLAY: ImageSource<'static> = egui::include_image!("../assets/icons/player-play.svg");
+pub const PAUSE: ImageSource<'static> = egui::include_image!("../assets/icons/player-pause.svg");
 pub const ARROW_UP: ImageSource<'static> = egui::include_image!("../assets/icons/arrow-up.svg");
 pub const ARROW_DOWN: ImageSource<'static> = egui::include_image!("../assets/icons/arrow-down.svg");
 pub const ARROW_LEFT: ImageSource<'static> = egui::include_image!("../assets/icons/arrow-left.svg");
