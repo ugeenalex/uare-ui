@@ -84,6 +84,8 @@ pub const SAVE: Shortcut = Shortcut::ctrl(Key::S);
 pub const SAVE_AS: Shortcut = Shortcut::ctrl_shift(Key::S);
 /// Экспорт: в каждой программе свой (UKeyAnimate — PNG, UDrawThis — обновить .ukey).
 pub const EXPORT: Shortcut = Shortcut::ctrl(Key::E);
+/// Повторить последний экспорт с теми же настройками, без окна.
+pub const EXPORT_AGAIN: Shortcut = Shortcut::ctrl_shift(Key::E);
 pub const QUIT: Shortcut = Shortcut::ctrl(Key::Q);
 
 // ---- Правка ----

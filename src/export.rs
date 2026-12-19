@@ -349,6 +349,153 @@ pub fn checkerboard(painter: &egui::Painter, rect: Rect) {
     }
 }
 
+/// Вкладка окна экспорта: тип экспорта со своими настройками.
+#[derive(Clone, Copy, Debug)]
+pub struct Tab<'a> {
+    pub label: &'a str,
+    /// Недоступная вкладка видна, но не выбирается (например, «Выделенное» без выделения).
+    pub enabled: bool,
+}
+
+/// Что нажали в окне.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Action {
+    /// Кнопка с папкой у строки «Куда»: программа открывает свой диалог выбора.
+    Browse,
+    Export,
+    Cancel,
+}
+
+/// Куда пишет активная вкладка.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dest {
+    /// Один файл: в строке путь к нему.
+    File,
+    /// Несколько файлов: в строке папка.
+    Folder,
+}
+
+/// Общее окно экспорта: заголовок, вкладки сверху, настройки вкладки слева,
+/// предпросмотр справа, внизу строка «Куда» и кнопки. Esc — отмена.
+#[allow(clippy::too_many_arguments)]
+pub fn window(
+    ctx: &egui::Context,
+    tabs: &[Tab<'_>],
+    active: &mut usize,
+    dest: &mut String,
+    kind: Dest,
+    preview: &mut Preview,
+    settings: impl FnOnce(&mut Ui, usize),
+) -> Option<Action> {
+    let mut action = None;
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        action = Some(Action::Cancel);
+    }
+    let pal = theme::p();
+    egui::Modal::new(egui::Id::unique("uare-export-window")).show(ctx, |ui| {
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(t("Экспорт", "Export")).font(theme::title()).color(pal.text));
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if icons::button(ui, icons::CLOSE, t("Закрыть (Esc)", "Close (Esc)")).clicked() {
+                    action = Some(Action::Cancel);
+                }
+            });
+        });
+        ui.add_space(4.0);
+        tab_bar(ui, tabs, active);
+        ui.add_space(8.0);
+        let tab = *active;
+        columns(ui, |ui| settings(ui, tab), |ui| preview.show(ui));
+        ui.add_space(8.0);
+        ui.separator();
+        ui.add_space(4.0);
+        if let Some(a) = footer(ui, dest, kind) {
+            action = Some(a);
+        }
+    });
+    action
+}
+
+/// Вкладки типов экспорта: активная — фон `selection` с полосой `accent` снизу.
+fn tab_bar(ui: &mut Ui, tabs: &[Tab<'_>], active: &mut usize) {
+    let pal = theme::p();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 2.0;
+        for (i, tab) in tabs.iter().enumerate() {
+            let on = i == *active;
+            let galley = ui.painter().layout_no_wrap(tab.label.to_owned(), theme::body(), pal.text);
+            let size = Vec2::new(galley.size().x + 24.0, theme::ROW_H);
+            let sense = if tab.enabled { Sense::click() } else { Sense::hover() };
+            let (rect, resp) = ui.allocate_exact_size(size, sense);
+            let fill = if on {
+                pal.selection
+            } else if resp.hovered() && tab.enabled {
+                pal.button_hover
+            } else {
+                Color32::TRANSPARENT
+            };
+            ui.painter().rect_filled(rect, egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, fill);
+            if on {
+                let line = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - 2.0), rect.right_bottom());
+                ui.painter().rect_filled(line, 0.0, pal.accent);
+            }
+            let color = if !tab.enabled {
+                pal.text_weak.gamma_multiply(0.6)
+            } else if on {
+                pal.text
+            } else {
+                pal.text_weak
+            };
+            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, tab.label, theme::body(), color);
+            if resp.clicked() {
+                *active = i;
+            }
+        }
+    });
+    // линия под вкладками во всю ширину окна
+    let y = ui.min_rect().bottom();
+    let x = ui.min_rect().x_range();
+    ui.painter().hline(x, y, Stroke::new(1.0, pal.separator));
+}
+
+/// Строка «Куда» (путь к файлу или папке и кнопка выбора) и кнопки «Отмена» / «Экспорт».
+fn footer(ui: &mut Ui, dest: &mut String, kind: Dest) -> Option<Action> {
+    let pal = theme::p();
+    let mut action = None;
+    ui.horizontal(|ui| {
+        let label = match kind {
+            Dest::File => t("Файл", "File"),
+            Dest::Folder => t("Папка", "Folder"),
+        };
+        ui.add_sized([56.0, theme::ROW_H], egui::Label::new(RichText::new(label).color(pal.text_weak)));
+        let hint = match kind {
+            Dest::File => t("путь к файлу", "path to the file"),
+            Dest::Folder => t("путь к папке", "path to the folder"),
+        };
+        let buttons = 220.0;
+        let w = (ui.available_width() - buttons).max(160.0);
+        ui.add_sized([w, theme::ROW_H - 2.0], egui::TextEdit::singleline(dest).hint_text(hint));
+        let browse = match kind {
+            Dest::File => t("Выбрать файл…", "Choose a file…"),
+            Dest::Folder => t("Выбрать папку…", "Choose a folder…"),
+        };
+        if icons::button(ui, icons::FOLDER_OPEN, browse).clicked() {
+            action = Some(Action::Browse);
+        }
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let export = egui::Button::new(RichText::new(t("Экспорт", "Export")).color(Color32::WHITE)).fill(pal.accent);
+            if ui.add_enabled(!dest.trim().is_empty(), export).on_disabled_hover_text(t("Укажите, куда записать", "Choose where to write")).clicked()
+            {
+                action = Some(Action::Export);
+            }
+            if ui.button(t("Отмена", "Cancel")).clicked() {
+                action = Some(Action::Cancel);
+            }
+        });
+    });
+    action
+}
+
 /// Окно экспорта в две колонки: слева настройки (ширина [`SETTINGS_W`]), справа предпросмотр.
 pub fn columns(ui: &mut Ui, settings: impl FnOnce(&mut Ui), preview: impl FnOnce(&mut Ui)) {
     ui.horizontal_top(|ui| {
