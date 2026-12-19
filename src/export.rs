@@ -196,7 +196,7 @@ impl Preview {
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.checkbox(&mut self.checker, t("шахматка", "checker"));
+                ui.add(crate::controls::Switch::new(&mut self.checker, t("шахматка", "checker")));
                 if self.items.get(self.selected).is_some_and(|i| i.frames.len() > 1) {
                     let (icon, hint) =
                         if self.playing { (icons::PAUSE, t("Пауза", "Pause")) } else { (icons::PLAY, t("Воспроизвести", "Play")) };
@@ -416,46 +416,10 @@ pub fn window(
     action
 }
 
-/// Вкладки типов экспорта: активная — фон `selection` с полосой `accent` снизу.
+/// Вкладки типов экспорта — сегменты по центру окна.
 fn tab_bar(ui: &mut Ui, tabs: &[Tab<'_>], active: &mut usize) {
-    let pal = theme::p();
-    ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 2.0;
-        for (i, tab) in tabs.iter().enumerate() {
-            let on = i == *active;
-            let galley = ui.painter().layout_no_wrap(tab.label.to_owned(), theme::body(), pal.text);
-            let size = Vec2::new(galley.size().x + 24.0, theme::ROW_H);
-            let sense = if tab.enabled { Sense::click() } else { Sense::hover() };
-            let (rect, resp) = ui.allocate_exact_size(size, sense);
-            let fill = if on {
-                pal.selection
-            } else if resp.hovered() && tab.enabled {
-                pal.button_hover
-            } else {
-                Color32::TRANSPARENT
-            };
-            ui.painter().rect_filled(rect, egui::CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 }, fill);
-            if on {
-                let line = Rect::from_min_max(egui::pos2(rect.left(), rect.bottom() - 2.0), rect.right_bottom());
-                ui.painter().rect_filled(line, 0.0, pal.accent);
-            }
-            let color = if !tab.enabled {
-                pal.text_weak.gamma_multiply(0.6)
-            } else if on {
-                pal.text
-            } else {
-                pal.text_weak
-            };
-            ui.painter().text(rect.center(), egui::Align2::CENTER_CENTER, tab.label, theme::body(), color);
-            if resp.clicked() {
-                *active = i;
-            }
-        }
-    });
-    // линия под вкладками во всю ширину окна
-    let y = ui.min_rect().bottom();
-    let x = ui.min_rect().x_range();
-    ui.painter().hline(x, y, Stroke::new(1.0, pal.separator));
+    let opts: Vec<(usize, &str, bool)> = tabs.iter().enumerate().map(|(i, t)| (i, t.label, t.enabled)).collect();
+    ui.vertical_centered(|ui| crate::controls::segmented_with(ui, active, &opts));
 }
 
 /// Строка «Куда» (путь к файлу или папке и кнопка выбора) и кнопки «Отмена» / «Экспорт».

@@ -16,6 +16,7 @@
 
 pub mod about;
 pub mod camera;
+pub mod controls;
 pub mod export;
 pub mod i18n;
 pub mod icons;

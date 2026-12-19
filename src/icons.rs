@@ -21,6 +21,7 @@ pub const TRASH: ImageSource<'static> = egui::include_image!("../assets/icons/tr
 pub const DUPLICATE: ImageSource<'static> = egui::include_image!("../assets/icons/copy-plus.svg");
 pub const MASK: ImageSource<'static> = egui::include_image!("../assets/icons/mask.svg");
 pub const FILE: ImageSource<'static> = egui::include_image!("../assets/icons/file.svg");
+pub const HELP: ImageSource<'static> = egui::include_image!("../assets/icons/help.svg");
 pub const SWAP: ImageSource<'static> = egui::include_image!("../assets/icons/arrows-exchange.svg");
 pub const PLAY: ImageSource<'static> = egui::include_image!("../assets/icons/player-play.svg");
 pub const PAUSE: ImageSource<'static> = egui::include_image!("../assets/icons/player-pause.svg");
@@ -37,7 +38,12 @@ pub fn image(src: ImageSource<'static>, ui: &Ui) -> Image<'static> {
 /// Кнопка-иконка с подсказкой: без рамки, подложка появляется под курсором.
 pub fn button(ui: &mut Ui, src: ImageSource<'static>, hint: &str) -> Response {
     let img = image(src, ui);
-    ui.add(egui::Button::image(img).frame_when_inactive(false).min_size(egui::vec2(26.0, 26.0))).on_hover_text(hint)
+    ui.scope(|ui| {
+        ui.spacing_mut().button_padding = egui::vec2(5.0, 5.0);
+        ui.add(egui::Button::image(img).frame_when_inactive(false).min_size(egui::vec2(26.0, 26.0)))
+    })
+    .inner
+    .on_hover_text(hint)
 }
 
 /// Кнопка-иконка с подписью.
@@ -59,5 +65,10 @@ pub fn toggle(ui: &mut Ui, on: &mut bool, src: ImageSource<'static>, hint: &str)
 pub fn toggle_button(ui: &mut Ui, on: bool, src: ImageSource<'static>, hint: &str) -> Response {
     let tint = if on { crate::theme::p().accent } else { ui.visuals().text_color() };
     let img = Image::new(src).fit_to_exact_size(egui::vec2(16.0, 16.0)).tint(tint);
-    ui.add(egui::Button::image(img).selected(on).frame_when_inactive(on).min_size(egui::vec2(26.0, 26.0))).on_hover_text(hint)
+    ui.scope(|ui| {
+        ui.spacing_mut().button_padding = egui::vec2(5.0, 5.0);
+        ui.add(egui::Button::image(img).selected(on).frame_when_inactive(on).min_size(egui::vec2(26.0, 26.0)))
+    })
+    .inner
+    .on_hover_text(hint)
 }

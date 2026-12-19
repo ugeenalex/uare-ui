@@ -12,6 +12,16 @@ pub fn section<R>(ui: &mut Ui, id: &str, title: &str, add: impl FnOnce(&mut Ui) 
 
 /// Секция с кнопками в заголовке (справа).
 pub fn section_tools<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
+    let r = section_header(ui, id, title, tools, add);
+    if r.is_some() {
+        ui.add_space(8.0);
+    }
+    r
+}
+
+/// Заголовок секции и содержимое под ним, без отступа после; основа [`section_tools`] и
+/// [`crate::controls::card`].
+pub fn section_header<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     let id = ui.make_persistent_id(id);
     let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
     let open = state.is_open();
@@ -41,7 +51,6 @@ pub fn section_tools<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&
             ui.add_space(2.0);
             add(ui)
         });
-        ui.add_space(8.0);
         Some(r.inner)
     } else {
         None
@@ -62,8 +71,13 @@ pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
 /// Ползунок процентов для доли (`v` = 0.5 показывается как 50 %); `range` — в процентах.
 pub fn percent_slider(ui: &mut Ui, v: &mut f32, range: std::ops::RangeInclusive<f32>, width: f32) -> Response {
     let mut p = *v * 100.0;
-    ui.spacing_mut().slider_width = width;
-    let r = ui.add(egui::Slider::new(&mut p, range).suffix(" %").fixed_decimals(0));
+    let r = ui
+        .scope(|ui| {
+            crate::controls::slider_style(ui);
+            ui.spacing_mut().slider_width = width;
+            ui.add(egui::Slider::new(&mut p, range).suffix(" %").fixed_decimals(0))
+        })
+        .inner;
     if r.changed() {
         *v = p / 100.0;
     }
@@ -72,8 +86,13 @@ pub fn percent_slider(ui: &mut Ui, v: &mut f32, range: std::ops::RangeInclusive<
 
 /// Ползунок в пикселях: шкала `0..=hi`, но вписать можно и больше; меньше нуля не бывает.
 pub fn px_slider(ui: &mut Ui, v: &mut f32, hi: f32, decimals: usize, width: f32) -> Response {
-    ui.spacing_mut().slider_width = width;
-    let r = ui.add(egui::Slider::new(v, 0.0..=hi).suffix(" px").fixed_decimals(decimals).clamping(egui::SliderClamping::Never));
+    let r = ui
+        .scope(|ui| {
+            crate::controls::slider_style(ui);
+            ui.spacing_mut().slider_width = width;
+            ui.add(egui::Slider::new(v, 0.0..=hi).suffix(" px").fixed_decimals(decimals).clamping(egui::SliderClamping::Never))
+        })
+        .inner;
     if r.changed() {
         *v = v.max(0.0);
     }
@@ -89,10 +108,12 @@ fn field_w_id() -> egui::Id {
     egui::Id::unique("ukey-field-width")
 }
 
-/// Ширина числовых полей под текущую ширину панели (две колонки + кнопка),
-/// чтобы содержимое не распирало панель.
+/// Ширина числовых полей под текущую ширину панели: справа от подписей две равные колонки
+/// (одиночное поле занимает одну) и место под кнопку-иконку в конце строки (замок, сброс),
+/// чтобы поля стояли сеткой и не распирали панель.
 pub fn fit_fields(ui: &Ui) {
-    let w = ((ui.available_width() - theme::LABEL_W - 44.0) / 2.0).clamp(56.0, 92.0);
+    let gap = ui.spacing().item_spacing.x;
+    let w = ((ui.available_width() - theme::LABEL_W - gap * 3.0 - 34.0) / 2.0).clamp(56.0, 120.0).floor();
     ui.ctx().data_mut(|d| d.insert_temp(field_w_id(), w));
 }
 
@@ -114,7 +135,9 @@ pub fn num_w(ui: &mut Ui, value: &mut f32, prefix: &str, suffix: &str, speed: f6
             .fixed_decimals(decimals)
             .prefix(if prefix.is_empty() { String::new() } else { format!("{prefix} ") })
             .suffix(suffix);
-        ui.add_sized([width, theme::ROW_H - 2.0], dv)
+        let r = ui.add_sized([width, theme::ROW_H - 4.0], dv);
+        crate::controls::focus_ring(ui, &r);
+        r
     })
     .inner
 }
@@ -124,7 +147,9 @@ pub fn int<T: egui::emath::Numeric>(ui: &mut Ui, value: &mut T, prefix: &str, su
     ui.scope(|ui| {
         field_style(ui);
         let dv = egui::DragValue::new(value).range(range).prefix(if prefix.is_empty() { String::new() } else { format!("{prefix} ") }).suffix(suffix);
-        ui.add_sized([width, theme::ROW_H - 2.0], dv)
+        let r = ui.add_sized([width, theme::ROW_H - 4.0], dv);
+        crate::controls::focus_ring(ui, &r);
+        r
     })
     .inner
 }
@@ -132,25 +157,33 @@ pub fn int<T: egui::emath::Numeric>(ui: &mut Ui, value: &mut T, prefix: &str, su
 /// Текстовое поле во всю ширину.
 pub fn text(ui: &mut Ui, value: &mut String, hint: &str) -> Response {
     let w = ui.available_width();
-    ui.add_sized([w, theme::ROW_H - 2.0], egui::TextEdit::singleline(value).hint_text(hint).margin(egui::vec2(8.0, 5.0)).align(egui::Align2::LEFT_CENTER))
+    let r =
+        ui.add_sized([w, theme::ROW_H - 4.0], egui::TextEdit::singleline(value).hint_text(hint).margin(egui::vec2(8.0, 4.0)).align(egui::Align2::LEFT_CENTER));
+    crate::controls::focus_ring(ui, &r);
+    r
 }
 
-/// Поля как в референсе: тёмный фон, моноширинный текст, без обводки.
-fn field_style(ui: &mut Ui) {
+/// Поля: фон `field`, тонкое кольцо `separator`, моноширинный текст; фокус — кольцо акцента.
+pub fn field_style(ui: &mut Ui) {
     ui.style_mut().override_text_style = Some(egui::TextStyle::Monospace);
     let w = &mut ui.style_mut().visuals.widgets;
     for wv in [&mut w.inactive, &mut w.hovered, &mut w.active] {
         wv.bg_fill = theme::p().field;
         wv.weak_bg_fill = theme::p().field;
+        wv.bg_stroke = Stroke::new(1.0, theme::p().separator);
     }
     w.hovered.bg_stroke = Stroke::new(1.0, theme::p().button_stroke);
 }
 
-/// Квадратная кнопка-иконка без рамки (для строк слоёв и полей).
+/// Квадратная кнопка-иконка 24×24 без рамки (для строк слоёв и полей); под курсором — подложка.
 pub fn icon_toggle(ui: &mut Ui, src: egui::ImageSource<'static>, on: bool, hint: &str) -> Response {
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), Sense::click());
+    if resp.hovered() {
+        ui.painter().rect_filled(rect, theme::RADIUS, theme::p().button_hover);
+    }
     let tint = if on { theme::p().text } else { theme::p().text_weak.gamma_multiply(if theme::is_light() { 0.45 } else { 0.6 }) };
-    let img = egui::Image::new(src).fit_to_exact_size(egui::vec2(16.0, 16.0)).tint(tint);
-    ui.add(egui::Button::image(img).frame(false).min_size(egui::vec2(24.0, 24.0))).on_hover_text(hint)
+    egui::Image::new(src).tint(tint).paint_at(ui, egui::Rect::from_center_size(rect.center(), egui::vec2(16.0, 16.0)));
+    resp.on_hover_text(hint)
 }
 
 /// Заголовок панели: полужирное название на фоне панели, без полосы.

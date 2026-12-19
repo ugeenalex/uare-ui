@@ -272,6 +272,7 @@ fn configure(style: &mut Style, light: bool) {
     s.menu_margin = Margin::same(6);
     s.indent = 16.0;
     s.combo_width = 120.0;
+    s.slider_rail_height = 4.0;
     // полосы прокрутки тонкие, всегда видны и не перекрывают содержимое
     s.scroll = egui::style::ScrollStyle::solid();
     s.scroll.bar_width = 8.0;
