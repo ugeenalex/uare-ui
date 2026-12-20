@@ -166,8 +166,7 @@ pub fn int<T: egui::emath::Numeric>(ui: &mut Ui, value: &mut T, prefix: &str, su
 /// Текстовое поле во всю ширину.
 pub fn text(ui: &mut Ui, value: &mut String, hint: &str) -> Response {
     let w = ui.available_width();
-    let r =
-        ui.add_sized([w, theme::FIELD_H], egui::TextEdit::singleline(value).hint_text(hint).margin(egui::vec2(8.0, 4.0)).align(egui::Align2::LEFT_CENTER));
+    let r = ui.add_sized([w, theme::FIELD_H], egui::TextEdit::singleline(value).hint_text(hint).margin(egui::vec2(8.0, 4.0)).align(egui::Align2::LEFT_CENTER));
     crate::controls::focus_ring(ui, &r);
     r
 }
