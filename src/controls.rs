@@ -316,12 +316,14 @@ fn flat_card<R>(ui: &mut Ui, title: &str, tools: impl FnOnce(&mut Ui), add: impl
 /// Кнопка-подсказка «?»: по наведению показывает `text`. Ставится в угол заголовка панели
 /// или раздела вместо строки пояснения.
 pub fn help(ui: &mut Ui, text: &str) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::hover());
-    let tint = if resp.hovered() { theme::p().text } else { theme::p().text_weak };
-    egui::Image::new(icons::HELP).tint(tint).paint_at(ui, Rect::from_center_size(rect.center(), Vec2::splat(15.0)));
+    // курсор обычный: под ним только подсвечивается значок (подложка, как у кнопки-иконки)
+    let (rect, resp) = ui.allocate_exact_size(Vec2::splat(22.0), Sense::hover());
+    let p = theme::p();
     if resp.hovered() {
-        ui.ctx().set_cursor_icon(egui::CursorIcon::Help);
+        ui.painter().rect_filled(rect, CornerRadius::same(theme::RADIUS), p.button_hover);
     }
+    let tint = if resp.hovered() { p.text } else { p.text_weak };
+    egui::Image::new(icons::HELP).tint(tint).paint_at(ui, Rect::from_center_size(rect.center(), Vec2::splat(15.0)));
     resp.on_hover_ui(|ui| {
         ui.set_max_width(260.0);
         ui.label(text);
