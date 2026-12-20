@@ -68,31 +68,15 @@ pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     .inner
 }
 
-/// Ползунок процентов для доли (`v` = 0.5 показывается как 50 %); `range` — в процентах.
+/// Ползунок процентов для доли (`v` = 0.5 показывается как 50 %); `range` — в процентах,
+/// `width` — длина дорожки.
 pub fn percent_slider(ui: &mut Ui, v: &mut f32, range: std::ops::RangeInclusive<f32>, width: f32) -> Response {
-    let mut p = *v * 100.0;
-    let r = ui
-        .scope(|ui| {
-            crate::controls::slider_style(ui);
-            ui.spacing_mut().slider_width = width;
-            ui.add(egui::Slider::new(&mut p, range).suffix(" %").fixed_decimals(0))
-        })
-        .inner;
-    if r.changed() {
-        *v = p / 100.0;
-    }
-    r
+    ui.add(crate::number::Slider::new(v, *range.start() / 100.0..=*range.end() / 100.0).percent().width(width))
 }
 
 /// Ползунок в пикселях: шкала `0..=hi`, но вписать можно и больше; меньше нуля не бывает.
 pub fn px_slider(ui: &mut Ui, v: &mut f32, hi: f32, decimals: usize, width: f32) -> Response {
-    let r = ui
-        .scope(|ui| {
-            crate::controls::slider_style(ui);
-            ui.spacing_mut().slider_width = width;
-            ui.add(egui::Slider::new(v, 0.0..=hi).suffix(" px").fixed_decimals(decimals).clamping(egui::SliderClamping::Never))
-        })
-        .inner;
+    let r = ui.add(crate::number::Slider::new(v, 0.0..=hi).unit("px").fixed_decimals(decimals).clamping(egui::SliderClamping::Never).width(width));
     if r.changed() {
         *v = v.max(0.0);
     }
@@ -113,7 +97,7 @@ fn field_w_id() -> egui::Id {
 /// чтобы поля стояли сеткой и не распирали панель.
 pub fn fit_fields(ui: &Ui) {
     let gap = ui.spacing().item_spacing.x;
-    let w = ((ui.available_width() - theme::LABEL_W - gap * 3.0 - 34.0) / 2.0).clamp(56.0, 120.0).floor();
+    let w = ((ui.available_width() - theme::LABEL_W - gap * 3.0 - 30.0) / 2.0).clamp(64.0, 140.0).floor();
     ui.ctx().data_mut(|d| d.insert_temp(field_w_id(), w));
 }
 
@@ -121,37 +105,20 @@ pub fn field_w(ui: &Ui) -> f32 {
     ui.ctx().data(|d| d.get_temp(field_w_id())).unwrap_or(92.0)
 }
 
-/// Числовое поле в тёмной рамке: «X 165.2».
+/// Числовое поле по сетке полей: обозначение перед полем, единицы — после («X [165.2]»,
+/// «[100.0] %»).
 pub fn num(ui: &mut Ui, value: &mut f32, prefix: &str, suffix: &str, speed: f64, decimals: usize) -> Response {
-    let w = field_w(ui);
-    num_w(ui, value, prefix, suffix, speed, decimals, w)
+    ui.add(crate::number::Number::new(value).prefix(prefix).unit(suffix).speed(speed).fixed_decimals(decimals))
 }
 
+/// То же с шириной колонки `width` (обозначение, поле и единицы вместе).
 pub fn num_w(ui: &mut Ui, value: &mut f32, prefix: &str, suffix: &str, speed: f64, decimals: usize, width: f32) -> Response {
-    ui.scope(|ui| {
-        field_style(ui);
-        let dv = egui::DragValue::new(value)
-            .speed(speed)
-            .fixed_decimals(decimals)
-            .prefix(if prefix.is_empty() { String::new() } else { format!("{prefix} ") })
-            .suffix(suffix);
-        let r = ui.add_sized([width, theme::ROW_H - 4.0], dv);
-        crate::controls::focus_ring(ui, &r);
-        r
-    })
-    .inner
+    ui.add(crate::number::Number::new(value).prefix(prefix).unit(suffix).speed(speed).fixed_decimals(decimals).column(width))
 }
 
-/// Целочисленное поле в том же стиле.
+/// Целочисленное поле в том же стиле; `width` — ширина колонки.
 pub fn int<T: egui::emath::Numeric>(ui: &mut Ui, value: &mut T, prefix: &str, suffix: &str, range: std::ops::RangeInclusive<T>, width: f32) -> Response {
-    ui.scope(|ui| {
-        field_style(ui);
-        let dv = egui::DragValue::new(value).range(range).prefix(if prefix.is_empty() { String::new() } else { format!("{prefix} ") }).suffix(suffix);
-        let r = ui.add_sized([width, theme::ROW_H - 4.0], dv);
-        crate::controls::focus_ring(ui, &r);
-        r
-    })
-    .inner
+    ui.add(crate::number::Number::new(value).prefix(prefix).unit(suffix).range(range).column(width))
 }
 
 /// Текстовое поле во всю ширину.

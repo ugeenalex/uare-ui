@@ -22,6 +22,7 @@ pub mod float;
 pub mod i18n;
 pub mod icons;
 pub mod menu;
+pub mod number;
 pub mod pen;
 pub mod shortcuts;
 pub mod start;
