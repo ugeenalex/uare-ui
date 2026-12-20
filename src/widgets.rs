@@ -90,20 +90,20 @@ pub fn label_truncated(ui: &mut Ui, text: &str, max_w: f32, color: egui::Color32
     let font = theme::body();
     let full = ui.painter().layout_no_wrap(text.to_owned(), font.clone(), color).size().x;
     let w = full.min(max_w.max(10.0));
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, theme::ROW_H - 4.0), Sense::hover());
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, theme::FIELD_H), Sense::hover());
     truncated(ui, &resp, rect, text, font, color);
     resp
 }
 
-/// Ползунок процентов для доли (`v` = 0.5 показывается как 50 %); `range` — в процентах,
-/// `width` — длина дорожки.
-pub fn percent_slider(ui: &mut Ui, v: &mut f32, range: std::ops::RangeInclusive<f32>, width: f32) -> Response {
-    ui.add(crate::number::Slider::new(v, *range.start() / 100.0..=*range.end() / 100.0).percent().width(width))
+/// Ползунок процентов для доли (`v` = 0.5 показывается как 50 %); `range` — в процентах.
+/// По сетке полей: дорожка в первой колонке, поле во второй.
+pub fn percent_slider(ui: &mut Ui, v: &mut f32, range: std::ops::RangeInclusive<f32>) -> Response {
+    ui.add(crate::number::Slider::new(v, *range.start() / 100.0..=*range.end() / 100.0).percent())
 }
 
 /// Ползунок в пикселях: шкала `0..=hi`, но вписать можно и больше; меньше нуля не бывает.
-pub fn px_slider(ui: &mut Ui, v: &mut f32, hi: f32, decimals: usize, width: f32) -> Response {
-    let r = ui.add(crate::number::Slider::new(v, 0.0..=hi).unit("px").fixed_decimals(decimals).clamping(egui::SliderClamping::Never).width(width));
+pub fn px_slider(ui: &mut Ui, v: &mut f32, hi: f32, decimals: usize) -> Response {
+    let r = ui.add(crate::number::Slider::new(v, 0.0..=hi).unit("px").fixed_decimals(decimals).clamping(egui::SliderClamping::Never));
     if r.changed() {
         *v = v.max(0.0);
     }
@@ -132,6 +132,17 @@ pub fn fit_fields(ui: &Ui) {
     ui.ctx().data_mut(|d| d.insert_temp(field_w_id(), w));
 }
 
+/// Ширина рамки поля в колонке (без слота под обозначение) — для образцов цвета и кнопок,
+/// которые должны совпадать с полями по краям.
+pub fn field_box_w(ui: &Ui) -> f32 {
+    field_w(ui) - crate::number::SLOT - 4.0
+}
+
+/// От начала первой колонки до правого края поля второй.
+pub fn grid_span(ui: &Ui) -> f32 {
+    field_w(ui) * 2.0 + ui.spacing().item_spacing.x - crate::number::SLOT - 4.0
+}
+
 pub fn field_w(ui: &Ui) -> f32 {
     ui.ctx().data(|d| d.get_temp(field_w_id())).unwrap_or(92.0)
 }
@@ -156,7 +167,7 @@ pub fn int<T: egui::emath::Numeric>(ui: &mut Ui, value: &mut T, prefix: &str, su
 pub fn text(ui: &mut Ui, value: &mut String, hint: &str) -> Response {
     let w = ui.available_width();
     let r =
-        ui.add_sized([w, theme::ROW_H - 4.0], egui::TextEdit::singleline(value).hint_text(hint).margin(egui::vec2(8.0, 4.0)).align(egui::Align2::LEFT_CENTER));
+        ui.add_sized([w, theme::FIELD_H], egui::TextEdit::singleline(value).hint_text(hint).margin(egui::vec2(8.0, 4.0)).align(egui::Align2::LEFT_CENTER));
     crate::controls::focus_ring(ui, &r);
     r
 }

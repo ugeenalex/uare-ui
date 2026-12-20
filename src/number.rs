@@ -33,7 +33,7 @@ fn get_set<N: Numeric>(value: &mut N) -> GetSet<'_> {
 
 /// Подпись в месте постоянной ширины (по левому краю).
 fn slot(ui: &mut Ui, text: &str, w: f32) {
-    let (r, _) = ui.allocate_exact_size(egui::vec2(w, theme::ROW_H - 4.0), egui::Sense::hover());
+    let (r, _) = ui.allocate_exact_size(egui::vec2(w, theme::FIELD_H), egui::Sense::hover());
     if !text.is_empty() {
         ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, text, theme::body(), theme::p().text_weak);
     }
@@ -164,7 +164,7 @@ impl Widget for Number<'_> {
             if let Some(m) = self.max_decimals {
                 dv = dv.max_decimals(m);
             }
-            let r = ui.add_sized([field, theme::ROW_H - 4.0], dv);
+            let r = ui.add_sized([field, theme::FIELD_H], dv);
             crate::controls::focus_ring(ui, &r);
             slot(ui, &tag, SLOT);
             r
@@ -185,6 +185,7 @@ pub struct Slider<'a> {
     scale: f64,
     width: Option<f32>,
     field: f32,
+    lead: f32,
 }
 
 impl<'a> Slider<'a> {
@@ -199,6 +200,7 @@ impl<'a> Slider<'a> {
             scale: 1.0,
             width: None,
             field: 52.0,
+            lead: 0.0,
         }
     }
 
@@ -239,15 +241,25 @@ impl<'a> Slider<'a> {
         self
     }
 
-    /// Ширина дорожки. По умолчанию — всё, что осталось в строке.
+    /// Ширина дорожки. По умолчанию — по сетке полей: дорожка в первой колонке, поле во второй.
     pub fn width(mut self, w: f32) -> Self {
         self.width = Some(w);
         self
     }
 
-    /// Ширина поля значения (по умолчанию 52).
+    /// Ширина поля значения при своей ширине дорожки (по умолчанию 52).
     pub fn field_width(mut self, w: f32) -> Self {
         self.field = w;
+        self
+    }
+}
+
+impl Slider<'_> {
+    /// По сетке: в первой колонке перед дорожкой уже стоит элемент шириной `w` (круг угла) —
+    /// дорожка короче на него и промежуток, поле остаётся во второй колонке.
+    #[must_use]
+    pub fn lead(mut self, w: f32) -> Self {
+        self.lead = w;
         self
     }
 }
@@ -255,11 +267,20 @@ impl<'a> Slider<'a> {
 impl Widget for Slider<'_> {
     fn ui(mut self, ui: &mut Ui) -> Response {
         let scale = self.scale;
-        let rail = self.width.unwrap_or_else(|| ui.available_width() - self.field - SLOT - GAP * 2.0 - 6.0).max(40.0);
+        // без своей ширины — по сетке полей: дорожка вровень с рамкой поля первой колонки,
+        // поле — в начале второй (между ними — слот обозначения и промежуток колонок)
+        let (rail, field, between) = match self.width {
+            Some(w) => (w, self.field, GAP + 2.0),
+            None => {
+                let col = crate::widgets::field_w(ui);
+                (col - SLOT - GAP - self.lead, col - SLOT - GAP, SLOT + GAP + ui.spacing().item_spacing.x)
+            }
+        };
+        let rail = rail.max(40.0);
         let lo = *self.range.start() * scale;
         let hi = *self.range.end() * scale;
         ui.scope(|ui| {
-            ui.spacing_mut().item_spacing.x = GAP + 2.0;
+            ui.spacing_mut().item_spacing.x = between;
             let gs = &mut self.get_set;
             let s = ui
                 .scope(|ui| {
@@ -286,7 +307,7 @@ impl Widget for Slider<'_> {
                 speed: (hi - lo).abs() / scale / 200.0,
                 min_decimals: 0,
                 max_decimals: self.decimals,
-                width: Some(self.field),
+                width: Some(field),
                 column: None,
                 scale,
             };

@@ -88,6 +88,13 @@ pub fn segmented_with<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: 
     segments(ui, value, options, None)
 }
 
+/// Сегменты по сетке полей в строке `widgets::row`: от первой колонки до правого края поля
+/// второй колонки — вровень с полями «Позиция X/Y» над ними.
+pub fn segmented_grid<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> Response {
+    let opts: Vec<(T, &str, bool)> = options.iter().map(|&(v, l)| (v, l, true)).collect();
+    segments(ui, value, &opts, Some(crate::widgets::grid_span(ui)))
+}
+
 /// Сегменты во всю доступную ширину (каждому — по тексту, остаток поровну) — для выбора под подписью
 /// («Относительно: Выделения | Холста»).
 pub fn segmented_full<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> Response {
@@ -99,7 +106,7 @@ pub fn segmented_full<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: 
 fn segments<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str, bool)], full: Option<f32>) -> Response {
     let p = theme::p();
     let pad = 2.0;
-    let seg_h = 24.0;
+    let seg_h = theme::FIELD_H - pad * 2.0;
     let font = theme::body();
     let galleys: Vec<_> = options.iter().map(|(_, l, _)| ui.painter().layout_no_wrap((*l).to_owned(), font.clone(), p.text)).collect();
     let gaps = pad * 2.0 + 2.0 * (options.len().saturating_sub(1)) as f32;
@@ -108,7 +115,13 @@ fn segments<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str
         Some(w) => {
             let natural: Vec<f32> = galleys.iter().map(|g| g.size().x + 14.0).collect();
             let extra = ((w - gaps - natural.iter().sum::<f32>()) / options.len().max(1) as f32).max(0.0);
-            natural.iter().map(|n| (n + extra).floor()).collect()
+            let mut ws: Vec<f32> = natural.iter().map(|n| (n + extra).floor()).collect();
+            // остаток от округления — последнему, чтобы полоса кончалась ровно у края
+            let used: f32 = ws.iter().sum::<f32>() + gaps;
+            if let Some(last) = ws.last_mut() {
+                *last += (w - used).max(0.0);
+            }
+            ws
         }
         None => galleys.iter().map(|g| g.size().x + 24.0).collect(),
     };
@@ -154,7 +167,7 @@ fn segments<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str
 /// с подсказкой.
 pub fn segmented_icons<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, egui::ImageSource<'static>, &str)]) -> Response {
     let p = theme::p();
-    let (pad, seg) = (2.0, Vec2::new(30.0, 24.0));
+    let (pad, seg) = (2.0, Vec2::new(30.0, theme::FIELD_H - 4.0));
     let total = Vec2::new(options.len() as f32 * (seg.x + 2.0) - 2.0 + pad * 2.0, seg.y + pad * 2.0);
     let (rect, mut resp) = ui.allocate_exact_size(total, Sense::hover());
     let painter = ui.painter_at(rect.expand(2.0));
@@ -187,7 +200,7 @@ pub fn icon_row(ui: &mut Ui, items: &[(egui::ImageSource<'static>, &str)]) -> Op
     let p = theme::p();
     let col = crate::widgets::field_w(ui);
     let cell = (col / items.len().max(1) as f32).min(26.0).floor();
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(col, theme::ROW_H - 4.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(col, theme::FIELD_H), Sense::hover());
     let mut hit = None;
     for (i, (icon, hint)) in items.iter().enumerate() {
         let r = Rect::from_min_size(rect.min + Vec2::new(i as f32 * cell, (rect.height() - cell) / 2.0), Vec2::splat(cell));
@@ -197,6 +210,36 @@ pub fn icon_row(ui: &mut Ui, items: &[(egui::ImageSource<'static>, &str)]) -> Op
         }
         egui::Image::new(icon.clone()).tint(p.text).paint_at(ui, Rect::from_center_size(r.center(), Vec2::splat(16.0)));
         if resp.on_hover_text(*hint).clicked() {
+            hit = Some(i);
+        }
+    }
+    hit
+}
+
+/// Ряд кнопок-значков на подложке во всю оставшуюся ширину строки, ячейки поровну
+/// (выравнивание): правый край — там же, где у полей и сегментов. Возвращает номер нажатой.
+pub fn icon_cells(ui: &mut Ui, items: &[(egui::ImageSource<'static>, bool, &str)]) -> Option<usize> {
+    let p = theme::p();
+    let gap = ui.spacing().item_spacing.x;
+    let total = ui.available_width();
+    let n = items.len().max(1) as f32;
+    let cell = ((total - gap * (n - 1.0)) / n).floor();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(total, theme::FIELD_H), Sense::hover());
+    // несколько рядов в одном Ui: id от id_salt строки, иначе egui ругается на повтор
+    let base = ui.scope_id().with(("icon-cells", rect.min.y as i32));
+    let mut hit = None;
+    for (i, (src, enabled, hint)) in items.iter().enumerate() {
+        let mut r = Rect::from_min_size(rect.min + Vec2::new(i as f32 * (cell + gap), 0.0), Vec2::new(cell, theme::FIELD_H));
+        if i + 1 == items.len() {
+            r.max.x = rect.max.x;
+        }
+        let resp = ui.interact(r, base.with(i), if *enabled { Sense::click() } else { Sense::hover() });
+        let fill = if *enabled && resp.hovered() { p.button_hover } else { p.button };
+        ui.painter().rect_filled(r, CornerRadius::same(theme::RADIUS), fill);
+        let tint = if *enabled { p.text } else { p.text_weak.gamma_multiply(0.5) };
+        egui::Image::new(src.clone()).tint(tint).paint_at(ui, Rect::from_center_size(r.center(), Vec2::splat(16.0)));
+        let resp = resp.on_hover_text(*hint);
+        if *enabled && resp.clicked() {
             hit = Some(i);
         }
     }

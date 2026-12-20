@@ -438,7 +438,7 @@ fn footer(ui: &mut Ui, dest: &mut String, kind: Dest) -> Option<Action> {
         };
         let buttons = 220.0;
         let w = (ui.available_width() - buttons).max(160.0);
-        ui.add_sized([w, theme::ROW_H - 2.0], egui::TextEdit::singleline(dest).hint_text(hint));
+        ui.add_sized([w, theme::FIELD_H], egui::TextEdit::singleline(dest).hint_text(hint));
         let browse = match kind {
             Dest::File => t("Выбрать файл…", "Choose a file…"),
             Dest::Folder => t("Выбрать папку…", "Choose a folder…"),
