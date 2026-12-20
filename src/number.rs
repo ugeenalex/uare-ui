@@ -1,5 +1,6 @@
-//! Числовое поле и ползунок — одни на обе программы. В поле только цифры: обозначение оси
-//! («X», «W») стоит перед полем, единицы («px», «%», «°») — после, приглушённым цветом.
+//! Числовое поле и ползунок — одни на обе программы. В поле только цифры; обозначение оси
+//! («X», «W») или единицы («%», «°») — справа от поля в месте постоянной ширины, приглушённым
+//! цветом. У поля с осью и единицами справа стоит ось: единицы видны по строке.
 //! Поле — подложка `button` без рамки, в фокусе кольцо акцента. Ширина — по сетке полей
 //! карточки ([`crate::widgets::fit_fields`]): обозначение и единицы входят в колонку, так что
 //! поля соседних строк стоят ровно.
@@ -15,10 +16,9 @@ type GetSet<'a> = Box<dyn 'a + FnMut(Option<f64>) -> f64>;
 
 /// Промежуток между обозначением, полем и единицами.
 const GAP: f32 = 4.0;
-/// В сетке полей место под обозначение и единицы есть всегда, даже пустое, — чтобы поля всех
-/// строк стояли одной колонкой.
-pub const PREFIX_SLOT: f32 = 12.0;
-pub const UNIT_SLOT: f32 = 18.0;
+/// Место под обозначение справа от поля — постоянной ширины, даже пустое, чтобы колонки всех
+/// строк совпадали.
+pub const SLOT: f32 = 18.0;
 /// Меньше поле не становится.
 const MIN_FIELD: f32 = 36.0;
 
@@ -31,25 +31,11 @@ fn get_set<N: Numeric>(value: &mut N) -> GetSet<'_> {
     })
 }
 
-fn weak(ui: &mut Ui, text: &str) {
-    if !text.is_empty() {
-        ui.label(egui::RichText::new(text).color(theme::p().text_weak));
-    }
-}
-
 /// Подпись в месте постоянной ширины (по левому краю).
 fn slot(ui: &mut Ui, text: &str, w: f32) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(w, theme::ROW_H - 4.0), egui::Sense::hover());
     if !text.is_empty() {
         ui.painter().text(r.left_center(), egui::Align2::LEFT_CENTER, text, theme::body(), theme::p().text_weak);
-    }
-}
-
-fn text_w(ui: &Ui, text: &str) -> f32 {
-    if text.is_empty() {
-        0.0
-    } else {
-        ui.painter().layout_no_wrap(text.to_owned(), theme::body(), theme::p().text).size().x + GAP
     }
 }
 
@@ -159,22 +145,16 @@ impl<'a> Number<'a> {
 
 impl Widget for Number<'_> {
     fn ui(mut self, ui: &mut Ui) -> Response {
-        // в сетке (без своей ширины) — постоянные места под обозначение и единицы
-        let grid = self.column.is_none() && self.width.is_none();
-        let (pre_w, unit_w) = if grid { (PREFIX_SLOT, UNIT_SLOT) } else { (text_w(ui, &self.prefix), text_w(ui, &self.unit)) };
+        // справа — ось, а если её нет — единицы; место под них постоянное
+        let tag = if self.prefix.is_empty() { self.unit.clone() } else { self.prefix.clone() };
         let column = self.column.unwrap_or_else(|| crate::widgets::field_w(ui));
-        let field = self.width.unwrap_or(column - pre_w - unit_w - if grid { GAP * 2.0 } else { 0.0 }).max(MIN_FIELD);
+        let field = self.width.unwrap_or(column - SLOT - GAP).max(MIN_FIELD);
         let scale = self.scale;
         let lo = *self.range.start() * scale;
         let hi = *self.range.end() * scale;
         ui.scope(|ui| {
             ui.spacing_mut().item_spacing.x = GAP;
             crate::widgets::field_style(ui);
-            if grid {
-                slot(ui, &self.prefix, PREFIX_SLOT);
-            } else {
-                weak(ui, &self.prefix);
-            }
             let gs = &mut self.get_set;
             let mut dv = egui::DragValue::from_get_set(|v| gs(v.map(|v| v / scale)) * scale)
                 .range(lo..=hi)
@@ -186,11 +166,7 @@ impl Widget for Number<'_> {
             }
             let r = ui.add_sized([field, theme::ROW_H - 4.0], dv);
             crate::controls::focus_ring(ui, &r);
-            if grid {
-                slot(ui, &self.unit, UNIT_SLOT);
-            } else {
-                weak(ui, &self.unit);
-            }
+            slot(ui, &tag, SLOT);
             r
         })
         .inner
@@ -279,8 +255,7 @@ impl<'a> Slider<'a> {
 impl Widget for Slider<'_> {
     fn ui(mut self, ui: &mut Ui) -> Response {
         let scale = self.scale;
-        let unit_w = text_w(ui, &self.unit);
-        let rail = self.width.unwrap_or_else(|| ui.available_width() - self.field - unit_w - GAP * 2.0).max(40.0);
+        let rail = self.width.unwrap_or_else(|| ui.available_width() - self.field - SLOT - GAP * 2.0 - 6.0).max(40.0);
         let lo = *self.range.start() * scale;
         let hi = *self.range.end() * scale;
         ui.scope(|ui| {

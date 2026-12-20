@@ -119,12 +119,16 @@ fn field_w_id() -> egui::Id {
     egui::Id::unique("ukey-field-width")
 }
 
-/// Ширина числовых полей под текущую ширину панели: справа от подписей две равные колонки
-/// (одиночное поле занимает одну) и место под кнопку-иконку в конце строки (замок, сброс),
-/// чтобы поля стояли сеткой и не распирали панель.
+/// Колонка значка в конце строки (замок, сброс).
+pub const TRAIL_W: f32 = 26.0;
+
+/// Сетка строки свойства: подпись `LABEL_W` | колонка | колонка | значок `TRAIL_W`, между ними
+/// `item_spacing.x`. Колонка — поле и место под обозначение справа ([`crate::number::SLOT`]).
+/// Одиночное поле, тумблер, ряд значков ([`crate::controls::icon_row`]) занимают одну колонку
+/// и начинаются там же, где поля, — всё стоит по одним вертикалям и не распирает панель.
 pub fn fit_fields(ui: &Ui) {
     let gap = ui.spacing().item_spacing.x;
-    let w = ((ui.available_width() - theme::LABEL_W - gap * 3.0 - 30.0) / 2.0).clamp(64.0, 140.0).floor();
+    let w = ((ui.available_width() - theme::LABEL_W - TRAIL_W - gap * 3.0) / 2.0).clamp(64.0, 160.0).floor();
     ui.ctx().data_mut(|d| d.insert_temp(field_w_id(), w));
 }
 
@@ -167,9 +171,10 @@ pub fn field_style(ui: &mut Ui) {
     }
 }
 
-/// Квадратная кнопка-иконка 24×24 без рамки (для строк слоёв и полей); под курсором — подложка.
+/// Квадратная кнопка-иконка без рамки (для строк слоёв и колонки значка в конце строки
+/// свойства, `TRAIL_W`); под курсором — подложка.
 pub fn icon_toggle(ui: &mut Ui, src: egui::ImageSource<'static>, on: bool, hint: &str) -> Response {
-    let (rect, resp) = ui.allocate_exact_size(egui::vec2(24.0, 24.0), Sense::click());
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(TRAIL_W, 24.0), Sense::click());
     if resp.hovered() {
         ui.painter().rect_filled(rect, theme::RADIUS, theme::p().button_hover);
     }

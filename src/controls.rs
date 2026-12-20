@@ -181,6 +181,28 @@ pub fn segmented_icons<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options:
     resp
 }
 
+/// Ряд значков без подложки ровно в одну колонку сетки полей (поворот на 90°, отражения):
+/// ячейки поровну, не шире 26. Возвращает номер нажатого.
+pub fn icon_row(ui: &mut Ui, items: &[(egui::ImageSource<'static>, &str)]) -> Option<usize> {
+    let p = theme::p();
+    let col = crate::widgets::field_w(ui);
+    let cell = (col / items.len().max(1) as f32).min(26.0).floor();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(col, theme::ROW_H - 4.0), Sense::hover());
+    let mut hit = None;
+    for (i, (icon, hint)) in items.iter().enumerate() {
+        let r = Rect::from_min_size(rect.min + Vec2::new(i as f32 * cell, (rect.height() - cell) / 2.0), Vec2::splat(cell));
+        let resp = ui.interact(r, ui.scope_id().with(("icon-row", i)), Sense::click());
+        if resp.hovered() {
+            ui.painter().rect_filled(r, CornerRadius::same(theme::RADIUS), p.button_hover);
+        }
+        egui::Image::new(icon.clone()).tint(p.text).paint_at(ui, Rect::from_center_size(r.center(), Vec2::splat(16.0)));
+        if resp.on_hover_text(*hint).clicked() {
+            hit = Some(i);
+        }
+    }
+    hit
+}
+
 /// Кнопка-значок на подложке `button` (36×26) — ряды действий вроде выравнивания.
 pub fn icon_cell(ui: &mut Ui, src: egui::ImageSource<'static>, enabled: bool, hint: &str) -> Response {
     let p = theme::p();
