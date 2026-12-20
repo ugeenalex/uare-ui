@@ -326,7 +326,7 @@ impl Widget for Slider<'_> {
 /// `uare-ui` (числовое поле, ползунок, галочка, радиокнопка, выпадающий список). Строки с
 /// пометкой `// uare-ui: исключение` пропускаются — например, выпадающий список режимов наложения.
 pub fn raw_egui_controls(source: &str) -> Vec<(usize, String)> {
-    const RAW: [&str; 7] = ["egui::DragValue", "egui::Slider", ".checkbox(", "Checkbox::new", "ComboBox::", "radio_value", "RadioButton"];
+    const RAW: [&str; 8] = ["egui::DragValue", "egui::Slider::", "egui::Slider<", ".checkbox(", "Checkbox::new", "ComboBox::", "radio_value", "RadioButton"];
     source
         .lines()
         .enumerate()
@@ -342,7 +342,7 @@ pub fn raw_egui_controls(source: &str) -> Vec<(usize, String)> {
 mod tests {
     #[test]
     fn finds_raw_controls_and_skips_exceptions() {
-        let src = "ui.add(egui::DragValue::new(&mut x));\nui.checkbox(&mut b, \"\");\negui::ComboBox::from_id_salt(\"b\") // uare-ui: исключение\n// egui::Slider в комментарии\n";
+        let src = "ui.add(egui::DragValue::new(&mut x));\nui.checkbox(&mut b, \"\");\negui::ComboBox::from_id_salt(\"b\") // uare-ui: исключение\n// egui::Slider::new в комментарии\nSlider::new(v, r).clamping(egui::SliderClamping::Edits)\n";
         let found = super::raw_egui_controls(src);
         assert_eq!(found.iter().map(|f| f.0).collect::<Vec<_>>(), vec![1, 2]);
     }
