@@ -31,6 +31,12 @@ pub const ADJUSTMENTS: ImageSource<'static> = egui::include_image!("../assets/ic
 pub const ALIGN: ImageSource<'static> = egui::include_image!("../assets/icons/layout-align-left.svg");
 pub const TEXTURE: ImageSource<'static> = egui::include_image!("../assets/icons/texture.svg");
 pub const BEND: ImageSource<'static> = egui::include_image!("../assets/icons/bend.svg");
+/// Значки easing — как на ключах таймлайна: Linear, Ease In, Ease Out, Ease In-Out, Step.
+pub const EASE_LINEAR: ImageSource<'static> = egui::include_image!("../assets/icons/ease-linear.svg");
+pub const EASE_IN: ImageSource<'static> = egui::include_image!("../assets/icons/ease-in.svg");
+pub const EASE_OUT: ImageSource<'static> = egui::include_image!("../assets/icons/ease-out.svg");
+pub const EASE_IN_OUT: ImageSource<'static> = egui::include_image!("../assets/icons/ease-in-out.svg");
+pub const EASE_STEP: ImageSource<'static> = egui::include_image!("../assets/icons/ease-step.svg");
 pub const SWAP: ImageSource<'static> = egui::include_image!("../assets/icons/arrows-exchange.svg");
 pub const PLAY: ImageSource<'static> = egui::include_image!("../assets/icons/player-play.svg");
 pub const PAUSE: ImageSource<'static> = egui::include_image!("../assets/icons/player-pause.svg");

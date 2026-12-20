@@ -163,16 +163,14 @@ pub fn text(ui: &mut Ui, value: &mut String, hint: &str) -> Response {
     r
 }
 
-/// Поля: фон `field`, тонкое кольцо `separator`, моноширинный текст; фокус — кольцо акцента.
+/// Поля: скруглённая подложка `button` без рамки (под курсором — `button_hover`), текст
+/// основным шрифтом; фокус — кольцо акцента. Так выглядят поля `egui::DragValue` по умолчанию,
+/// поэтому поля обеих программ одинаковы.
 pub fn field_style(ui: &mut Ui) {
-    ui.style_mut().override_text_style = Some(egui::TextStyle::Monospace);
     let w = &mut ui.style_mut().visuals.widgets;
     for wv in [&mut w.inactive, &mut w.hovered, &mut w.active] {
-        wv.bg_fill = theme::p().field;
-        wv.weak_bg_fill = theme::p().field;
-        wv.bg_stroke = Stroke::new(1.0, theme::p().separator);
+        wv.bg_stroke = Stroke::NONE;
     }
-    w.hovered.bg_stroke = Stroke::new(1.0, theme::p().button_stroke);
 }
 
 /// Квадратная кнопка-иконка 24×24 без рамки (для строк слоёв и полей); под курсором — подложка.

@@ -85,13 +85,34 @@ pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T,
 
 /// Сегменты с недоступными вариантами.
 pub fn segmented_with<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str, bool)]) -> Response {
+    segments(ui, value, options, None)
+}
+
+/// Сегменты во всю доступную ширину (каждому — по тексту, остаток поровну) — для выбора под подписью
+/// («Относительно: Выделения | Холста»).
+pub fn segmented_full<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> Response {
+    let opts: Vec<(T, &str, bool)> = options.iter().map(|&(v, l)| (v, l, true)).collect();
+    let w = ui.available_width();
+    segments(ui, value, &opts, Some(w))
+}
+
+fn segments<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str, bool)], full: Option<f32>) -> Response {
     let p = theme::p();
     let pad = 2.0;
     let seg_h = 24.0;
     let font = theme::body();
     let galleys: Vec<_> = options.iter().map(|(_, l, _)| ui.painter().layout_no_wrap((*l).to_owned(), font.clone(), p.text)).collect();
-    let widths: Vec<f32> = galleys.iter().map(|g| g.size().x + 24.0).collect();
-    let total = widths.iter().sum::<f32>() + pad * 2.0 + 2.0 * (options.len().saturating_sub(1)) as f32;
+    let gaps = pad * 2.0 + 2.0 * (options.len().saturating_sub(1)) as f32;
+    let widths: Vec<f32> = match full {
+        // во всю ширину: каждому — по тексту, остаток поровну
+        Some(w) => {
+            let natural: Vec<f32> = galleys.iter().map(|g| g.size().x + 14.0).collect();
+            let extra = ((w - gaps - natural.iter().sum::<f32>()) / options.len().max(1) as f32).max(0.0);
+            natural.iter().map(|n| (n + extra).floor()).collect()
+        }
+        None => galleys.iter().map(|g| g.size().x + 24.0).collect(),
+    };
+    let total = widths.iter().sum::<f32>() + gaps;
     let (rect, mut resp) = ui.allocate_exact_size(Vec2::new(total, seg_h + pad * 2.0), Sense::hover());
     let painter = ui.painter_at(rect.expand(2.0));
     painter.rect_filled(rect, CornerRadius::same(theme::RADIUS + 2), p.button);
@@ -127,6 +148,53 @@ pub fn segmented_with<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: 
         }
     }
     resp
+}
+
+/// Сегменты-значки (например, easing): как [`segmented`], но вместо подписей — значки 14 px
+/// с подсказкой.
+pub fn segmented_icons<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, egui::ImageSource<'static>, &str)]) -> Response {
+    let p = theme::p();
+    let (pad, seg) = (2.0, Vec2::new(30.0, 24.0));
+    let total = Vec2::new(options.len() as f32 * (seg.x + 2.0) - 2.0 + pad * 2.0, seg.y + pad * 2.0);
+    let (rect, mut resp) = ui.allocate_exact_size(total, Sense::hover());
+    let painter = ui.painter_at(rect.expand(2.0));
+    painter.rect_filled(rect, CornerRadius::same(theme::RADIUS + 2), p.button);
+    for (i, (v, icon, hint)) in options.iter().enumerate() {
+        let r = Rect::from_min_size(rect.min + Vec2::new(pad + i as f32 * (seg.x + 2.0), pad), seg);
+        let enabled = ui.is_enabled();
+        let hit = ui.interact(r, resp.id.with(i), if enabled { Sense::click() } else { Sense::hover() });
+        let selected = *value == *v;
+        if selected {
+            let fill = if theme::is_light() { Color32::WHITE } else { Color32::from_rgb(99, 99, 102) };
+            painter.rect_filled(r.translate(Vec2::new(0.0, 0.5)), CornerRadius::same(theme::RADIUS), Color32::from_black_alpha(45));
+            painter.rect_filled(r, CornerRadius::same(theme::RADIUS), fill);
+        } else if hit.hovered() && enabled {
+            painter.rect_filled(r, CornerRadius::same(theme::RADIUS), p.button_hover);
+        }
+        let tint = if selected { p.text } else { p.text_weak };
+        egui::Image::new(icon.clone()).tint(tint).paint_at(ui, Rect::from_center_size(r.center(), Vec2::splat(16.0)));
+        if hit.on_hover_text(*hint).clicked() && !selected {
+            *value = *v;
+            resp.mark_changed();
+        }
+    }
+    resp
+}
+
+/// Кнопка-значок на подложке `button` (36×26) — ряды действий вроде выравнивания.
+pub fn icon_cell(ui: &mut Ui, src: egui::ImageSource<'static>, enabled: bool, hint: &str) -> Response {
+    let p = theme::p();
+    let (rect, resp) = ui.allocate_exact_size(Vec2::new(36.0, 26.0), if enabled { Sense::click() } else { Sense::hover() });
+    let fill = if enabled && resp.hovered() { p.button_hover } else { p.button };
+    ui.painter().rect_filled(rect, CornerRadius::same(theme::RADIUS), fill);
+    let tint = if enabled { p.text } else { p.text_weak.gamma_multiply(0.5) };
+    egui::Image::new(src).tint(tint).paint_at(ui, Rect::from_center_size(rect.center(), Vec2::splat(16.0)));
+    let resp = resp.on_hover_text(hint);
+    if enabled {
+        resp
+    } else {
+        resp.on_hover_cursor(egui::CursorIcon::NotAllowed)
+    }
 }
 
 /// Карточка раздела «Свойств»: фон `card`, скругление 10, тонкое кольцо `separator`,
