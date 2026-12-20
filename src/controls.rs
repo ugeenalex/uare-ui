@@ -242,7 +242,8 @@ fn flat_card<R>(ui: &mut Ui, title: &str, tools: impl FnOnce(&mut Ui), add: impl
     let mut right = ui.new_child(egui::UiBuilder::new().max_rect(h).layout(egui::Layout::right_to_left(egui::Align::Center)));
     tools(&mut right);
     let text_rect = Rect::from_min_max(h.min + Vec2::new(2.0, 0.0), egui::pos2(right.min_rect().left().min(h.right()) - 6.0, h.bottom()));
-    ui.painter_at(text_rect).text(text_rect.left_center(), egui::Align2::LEFT_CENTER, title, theme::title(), theme::p().text);
+    let resp = ui.interact(text_rect, ui.scope_id().with(title), Sense::hover());
+    crate::widgets::truncated(ui, &resp, text_rect, title, theme::title(), theme::p().text);
     crate::widgets::fit_fields(ui);
     add(ui)
 }
@@ -293,7 +294,8 @@ pub fn switch_row(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
     ui.horizontal(|ui| {
         ui.set_min_height(28.0);
         let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
-        ui.label(egui::RichText::new(label).color(color));
+        let room = ui.available_width() - SWITCH.x - ui.spacing().item_spacing.x * 2.0;
+        crate::widgets::label_truncated(ui, label, room, color);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| switch(ui, on)).inner
     })
     .inner

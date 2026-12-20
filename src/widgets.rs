@@ -43,7 +43,7 @@ pub fn section_header<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(
     let icon_rect = egui::Rect::from_center_size(rect.left_center() + egui::vec2(8.0, 0.0), egui::vec2(12.0, 12.0));
     egui::Image::new(src).tint(theme::p().text_weak).paint_at(ui, icon_rect);
     let text_rect = egui::Rect::from_min_max(rect.min + egui::vec2(20.0, 0.0), egui::pos2(tools_left, rect.bottom()));
-    ui.painter_at(text_rect).text(text_rect.left_center(), egui::Align2::LEFT_CENTER, title, theme::section_title(), theme::p().text_weak);
+    truncated(ui, &resp, text_rect, title, theme::section_title(), theme::p().text_weak);
     state.store(ui.ctx());
 
     if open {
@@ -61,11 +61,38 @@ pub fn section_header<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(
 pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.horizontal(|ui| {
         ui.set_min_height(theme::ROW_H);
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(theme::LABEL_W, theme::ROW_H), Sense::hover());
-        ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, label, crate::theme::body(), theme::p().text_weak);
+        let (rect, resp) = ui.allocate_exact_size(egui::vec2(theme::LABEL_W, theme::ROW_H), Sense::hover());
+        truncated(ui, &resp, rect, label, theme::body(), theme::p().text_weak);
         add(ui)
     })
     .inner
+}
+
+/// Текст в одну строку в `rect` по левому краю; не помещается — обрезается многоточием, полный
+/// текст — в подсказке по наведению на `resp`. Размер панели не меняется.
+pub fn truncated(ui: &Ui, resp: &Response, rect: egui::Rect, text: &str, font: egui::FontId, color: egui::Color32) {
+    if text.is_empty() {
+        return;
+    }
+    let mut job = egui::text::LayoutJob::simple_singleline(text.to_owned(), font, color);
+    job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width().max(1.0));
+    let galley = ui.painter().layout_job(job);
+    let cut = galley.elided;
+    ui.painter().galley(egui::pos2(rect.left(), rect.center().y - galley.size().y / 2.0), galley, color);
+    if cut {
+        resp.clone().on_hover_text(text);
+    }
+}
+
+/// Подпись, которая обрезается многоточием по доступной ширине (`max_w`), с полным текстом
+/// в подсказке.
+pub fn label_truncated(ui: &mut Ui, text: &str, max_w: f32, color: egui::Color32) -> Response {
+    let font = theme::body();
+    let full = ui.painter().layout_no_wrap(text.to_owned(), font.clone(), color).size().x;
+    let w = full.min(max_w.max(10.0));
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(w, theme::ROW_H - 4.0), Sense::hover());
+    truncated(ui, &resp, rect, text, font, color);
+    resp
 }
 
 /// Ползунок процентов для доли (`v` = 0.5 показывается как 50 %); `range` — в процентах,

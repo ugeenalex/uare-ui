@@ -37,6 +37,7 @@ pub const EASE_IN: ImageSource<'static> = egui::include_image!("../assets/icons/
 pub const EASE_OUT: ImageSource<'static> = egui::include_image!("../assets/icons/ease-out.svg");
 pub const EASE_IN_OUT: ImageSource<'static> = egui::include_image!("../assets/icons/ease-in-out.svg");
 pub const EASE_STEP: ImageSource<'static> = egui::include_image!("../assets/icons/ease-step.svg");
+pub const REPLACE: ImageSource<'static> = egui::include_image!("../assets/icons/replace.svg");
 pub const SWAP: ImageSource<'static> = egui::include_image!("../assets/icons/arrows-exchange.svg");
 pub const PLAY: ImageSource<'static> = egui::include_image!("../assets/icons/player-play.svg");
 pub const PAUSE: ImageSource<'static> = egui::include_image!("../assets/icons/player-pause.svg");
