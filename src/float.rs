@@ -153,6 +153,28 @@ pub struct DockItem<'a> {
 /// Ширина полосы разделов.
 pub const STRIP_W: f32 = 40.0;
 
+fn popover_key() -> egui::Id {
+    egui::Id::unique("uare-popover-shown")
+}
+
+/// Щелчок мимо открытой всплывающей панели и полосы закрывает панель. Щелчки во
+/// всплывающих элементах, открытых из неё (списки, окно цвета, меню), её не закрывают.
+fn close_on_outside(ctx: &egui::Context, strip: Rect, strip_layer: egui::LayerId, open: &mut Option<usize>) {
+    if open.is_none() {
+        return;
+    }
+    let Some((rect, layer)) = ctx.data(|d| d.get_temp::<(Rect, egui::LayerId)>(popover_key())) else { return };
+    let Some(pos) = ctx.input(|i| i.pointer.any_pressed().then(|| i.pointer.press_origin()).flatten()) else { return };
+    if rect.contains(pos) || strip.contains(pos) || ctx.any_popup_open() {
+        return;
+    }
+    let hit = ctx.layer_id_at(pos);
+    let foreign_popup = hit.is_some_and(|l| l != layer && l != strip_layer && matches!(l.order, egui::Order::Foreground | egui::Order::Tooltip));
+    if !foreign_popup {
+        *open = None;
+    }
+}
+
 /// Вертикальная полоса кнопок разделов (у левого края «Свойств»): щелчок открывает раздел во
 /// всплывающей панели, повторный — закрывает. Открыт не больше одного (`open`). Возвращает
 /// прямоугольник полосы.
@@ -163,6 +185,7 @@ pub fn strip(ctx: &egui::Context, id: &str, pos: Pos2, items: &[DockItem<'_>], o
     }
     let h = 8.0 + items.len() as f32 * 34.0;
     let rect = Rect::from_min_size(pos, Vec2::new(STRIP_W, h));
+    close_on_outside(ctx, rect, egui::LayerId::new(egui::Order::Middle, egui::Id::unique(id)), open);
     egui::Area::new(egui::Id::unique(id)).order(egui::Order::Middle).fixed_pos(pos).movable(false).constrain(false).show(ctx, |ui| {
         let (r, _) = ui.allocate_exact_size(rect.size(), Sense::hover());
         paint_card(ui, r, 12, false);
@@ -201,47 +224,44 @@ pub fn strip(ctx: &egui::Context, id: &str, pos: Pos2, items: &[DockItem<'_>], o
 pub fn popover<R>(ctx: &egui::Context, id: &str, key: usize, anchor: Rect, width: f32, max_bottom: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     let pos = Pos2::new(anchor.left() - GAP - width, anchor.top());
     let max_h = (max_bottom - pos.y).max(120.0);
-    egui::Area::new(egui::Id::unique(id).with(key))
-        .order(egui::Order::Middle)
-        .fixed_pos(pos)
-        .movable(false)
-        .constrain(false)
-        .show(ctx, |ui| {
-            let p = theme::p();
-            let ring = if theme::is_light() { Color32::from_black_alpha(26) } else { Color32::from_white_alpha(26) };
-            egui::Frame::new()
-                .fill(p.panel)
-                .corner_radius(CornerRadius::same(RADIUS))
-                .stroke(Stroke::new(1.0, ring))
-                .shadow(theme::panel_shadow())
-                .inner_margin(egui::Margin { left: theme::EDGE as i8, right: theme::EDGE as i8, top: 4, bottom: theme::EDGE as i8 - 4 })
-                .show(ui, |ui| {
-                    // область помнит размер прошлого кадра как предел: снимаем его, иначе
-                    // выросшее содержимое уходит в прокрутку
-                    let inner_w = width - theme::EDGE * 2.0;
-                    ui.set_width(inner_w);
-                    ui.set_max_width(inner_w);
-                    ui.set_max_height(max_h - 10.0);
-                    // место под полосу прокрутки — только когда содержимое не влезло в прошлом
-                    // кадре, иначе справа оставался лишний отступ
-                    let scroll_id = egui::Id::unique(id).with(key).with("needs-scroll");
-                    let needs_scroll = ctx.data(|d| d.get_temp::<bool>(scroll_id)).unwrap_or(false);
-                    let out = egui::ScrollArea::vertical().max_height(max_h - 10.0).auto_shrink([false, true]).show(ui, |ui| {
-                        if needs_scroll {
-                            ui.set_width(ui.available_width() - ui.spacing().scroll.allocated_width());
-                        }
-                        crate::controls::flat_cards(ctx, || add(ui))
-                    });
-                    let overflow = out.content_size.y > out.inner_rect.height() + 0.5;
-                    if overflow != needs_scroll {
-                        ctx.data_mut(|d| d.insert_temp(scroll_id, overflow));
-                        ctx.request_repaint();
+    let shown = egui::Area::new(egui::Id::unique(id).with(key)).order(egui::Order::Middle).fixed_pos(pos).movable(false).constrain(false).show(ctx, |ui| {
+        let p = theme::p();
+        let ring = if theme::is_light() { Color32::from_black_alpha(26) } else { Color32::from_white_alpha(26) };
+        egui::Frame::new()
+            .fill(p.panel)
+            .corner_radius(CornerRadius::same(RADIUS))
+            .stroke(Stroke::new(1.0, ring))
+            .shadow(theme::panel_shadow())
+            .inner_margin(egui::Margin { left: theme::EDGE as i8, right: theme::EDGE as i8, top: 4, bottom: theme::EDGE as i8 - 4 })
+            .show(ui, |ui| {
+                // область помнит размер прошлого кадра как предел: снимаем его, иначе
+                // выросшее содержимое уходит в прокрутку
+                let inner_w = width - theme::EDGE * 2.0;
+                ui.set_width(inner_w);
+                ui.set_max_width(inner_w);
+                ui.set_max_height(max_h - 10.0);
+                // место под полосу прокрутки — только когда содержимое не влезло в прошлом
+                // кадре, иначе справа оставался лишний отступ
+                let scroll_id = egui::Id::unique(id).with(key).with("needs-scroll");
+                let needs_scroll = ctx.data(|d| d.get_temp::<bool>(scroll_id)).unwrap_or(false);
+                let out = egui::ScrollArea::vertical().max_height(max_h - 10.0).auto_shrink([false, true]).show(ui, |ui| {
+                    if needs_scroll {
+                        ui.set_width(ui.available_width() - ui.spacing().scroll.allocated_width());
                     }
-                    out.inner
-                })
-                .inner
-        })
-        .inner
+                    crate::controls::flat_cards(ctx, || add(ui))
+                });
+                let overflow = out.content_size.y > out.inner_rect.height() + 0.5;
+                if overflow != needs_scroll {
+                    ctx.data_mut(|d| d.insert_temp(scroll_id, overflow));
+                    ctx.request_repaint();
+                }
+                out.inner
+            })
+            .inner
+    });
+    // где панель — для закрытия щелчком мимо неё (см. [`strip`])
+    ctx.data_mut(|d| d.insert_temp(popover_key(), (shown.response.rect, shown.response.layer_id)));
+    shown.inner
 }
 
 /// Кнопка «свернуть панель» для своего заголовка.

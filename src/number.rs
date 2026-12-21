@@ -164,13 +164,41 @@ impl Widget for Number<'_> {
             if let Some(m) = self.max_decimals {
                 dv = dv.max_decimals(m);
             }
+            digits_only(ui);
             let r = ui.add_sized([field, theme::FIELD_H], dv);
+            // все числовые поля кадра: фильтр узнаёт своё поле, даже если фокус пришёл только что
+            ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<std::collections::HashSet<egui::Id>>(focus_id()).insert(r.id));
             crate::controls::focus_ring(ui, &r);
             slot(ui, &tag, SLOT);
             r
         })
         .inner
     }
+}
+
+fn focus_id() -> egui::Id {
+    egui::Id::unique("uare-number-focus")
+}
+
+/// Пока числовое поле в фокусе, в него вводятся только цифры, знак и разделитель:
+/// буквы и прочее отбрасываются ещё до поля.
+fn digits_only(ui: &Ui) {
+    let ctx = ui.ctx();
+    let Some(focused) = ctx.memory(|m| m.focused()) else { return };
+    let ours = ctx.data_mut(|d| d.get_temp_mut_or_default::<std::collections::HashSet<egui::Id>>(focus_id()).contains(&focused));
+    if !ours {
+        return;
+    }
+    let keep = |t: &str| t.chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+')).collect::<String>();
+    ctx.input_mut(|i| {
+        i.events.retain_mut(|e| match e {
+            egui::Event::Text(t) | egui::Event::Paste(t) => {
+                *t = keep(t);
+                !t.is_empty()
+            }
+            _ => true,
+        });
+    });
 }
 
 /// Ползунок со своим полем значения и единицами: дорожка, справа поле с цифрами и единицы.
