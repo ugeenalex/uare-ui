@@ -71,13 +71,26 @@ pub(crate) fn begin_card_rows(ctx: &egui::Context) -> Option<u32> {
     })
 }
 
-/// Следующая строка карточки — как первая, без линии сверху.
-pub(crate) fn reset_card_rows(ctx: &egui::Context) {
+/// Сдвиг подписей вложенных строк ([`crate::controls::sub_card`]).
+pub const NEST: f32 = 18.0;
+
+fn nest_id() -> egui::Id {
+    egui::Id::unique("uare-row-nest")
+}
+
+/// Ставит сдвиг вложенных строк, возвращает прежний.
+pub(crate) fn set_nest(ctx: &egui::Context, nest: f32) -> f32 {
     ctx.data_mut(|d| {
-        if d.get_temp::<Option<u32>>(card_rows_id()).flatten().is_some() {
-            d.insert_temp(card_rows_id(), Some(0u32));
-        }
-    });
+        let was = d.get_temp::<f32>(nest_id()).unwrap_or(0.0);
+        d.insert_temp(nest_id(), nest);
+        was
+    })
+}
+
+/// Сдвиг подписи текущей строки.
+#[must_use]
+pub fn nest(ui: &Ui) -> f32 {
+    ui.ctx().data(|d| d.get_temp::<f32>(nest_id())).unwrap_or(0.0)
 }
 
 pub(crate) fn end_card_rows(ctx: &egui::Context, was: Option<u32>) {
@@ -91,8 +104,8 @@ pub fn row_start(ui: &mut Ui) -> f32 {
     let Some(n) = n else { return theme::ROW_H };
     if n > 0 {
         let y = ui.cursor().top() - ui.spacing().item_spacing.y / 2.0 - 0.5;
-        let x0 = ui.cursor().left();
-        let x1 = x0 + ui.available_width();
+        let x1 = ui.cursor().left() + ui.available_width();
+        let x0 = ui.cursor().left() + nest(ui);
         ui.painter().hline(x0..=x1, y, Stroke::new(1.0, theme::p().separator));
     }
     ui.ctx().data_mut(|d| d.insert_temp(card_rows_id(), Some(n + 1)));
@@ -133,7 +146,9 @@ pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
         ui.set_min_height(h);
         let (rect, resp) = ui.allocate_exact_size(egui::vec2(theme::LABEL_W, h), Sense::hover());
         let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
-        truncated(ui, &resp, rect, label, theme::body(), color);
+        // вложенная строка: подпись сдвинута, колонка полей — та же
+        let text = egui::Rect::from_min_max(rect.min + egui::vec2(nest(ui), 0.0), rect.max);
+        truncated(ui, &resp, text, label, theme::body(), color);
         add(ui)
     })
     .inner
