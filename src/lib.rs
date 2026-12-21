@@ -16,6 +16,8 @@
 
 pub mod about;
 pub mod camera;
+pub mod color;
+pub mod color_text;
 pub mod controls;
 pub mod export;
 pub mod float;

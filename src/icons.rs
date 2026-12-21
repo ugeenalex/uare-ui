@@ -21,6 +21,7 @@ pub const TRASH: ImageSource<'static> = egui::include_image!("../assets/icons/tr
 pub const DUPLICATE: ImageSource<'static> = egui::include_image!("../assets/icons/copy-plus.svg");
 pub const MASK: ImageSource<'static> = egui::include_image!("../assets/icons/mask.svg");
 pub const FILE: ImageSource<'static> = egui::include_image!("../assets/icons/file.svg");
+pub const EYEDROPPER: ImageSource<'static> = egui::include_image!("../assets/icons/color-picker.svg");
 pub const HELP: ImageSource<'static> = egui::include_image!("../assets/icons/help.svg");
 pub const MINIMIZE: ImageSource<'static> = egui::include_image!("../assets/icons/arrows-minimize.svg");
 pub const SIDEBAR_LEFT: ImageSource<'static> = egui::include_image!("../assets/icons/layout-sidebar-left.svg");
