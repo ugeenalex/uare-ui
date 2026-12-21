@@ -213,23 +213,30 @@ pub fn popover<R>(ctx: &egui::Context, id: &str, key: usize, anchor: Rect, width
                 .corner_radius(CornerRadius::same(RADIUS))
                 .stroke(Stroke::new(1.0, ring))
                 .shadow(theme::panel_shadow())
-                .inner_margin(egui::Margin { left: 12, right: 10, top: 0, bottom: 10 })
+                .inner_margin(egui::Margin { left: 12, right: 12, top: 0, bottom: 10 })
                 .show(ui, |ui| {
                     // область помнит размер прошлого кадра как предел: снимаем его, иначе
                     // выросшее содержимое уходит в прокрутку
-                    let inner_w = width - 22.0;
+                    let inner_w = width - 24.0;
                     ui.set_width(inner_w);
                     ui.set_max_width(inner_w);
                     ui.set_max_height(max_h - 10.0);
-                    egui::ScrollArea::vertical()
-                        .max_height(max_h - 10.0)
-                        .auto_shrink([false, true])
-                        .show(ui, |ui| {
-                            // место под полосу прокрутки, чтобы панель не расширялась
+                    // место под полосу прокрутки — только когда содержимое не влезло в прошлом
+                    // кадре, иначе справа оставался лишний отступ
+                    let scroll_id = egui::Id::unique(id).with(key).with("needs-scroll");
+                    let needs_scroll = ctx.data(|d| d.get_temp::<bool>(scroll_id)).unwrap_or(false);
+                    let out = egui::ScrollArea::vertical().max_height(max_h - 10.0).auto_shrink([false, true]).show(ui, |ui| {
+                        if needs_scroll {
                             ui.set_width(ui.available_width() - ui.spacing().scroll.allocated_width());
-                            crate::controls::flat_cards(ctx, || add(ui))
-                        })
-                        .inner
+                        }
+                        crate::controls::flat_cards(ctx, || add(ui))
+                    });
+                    let overflow = out.content_size.y > out.inner_rect.height() + 0.5;
+                    if overflow != needs_scroll {
+                        ctx.data_mut(|d| d.insert_temp(scroll_id, overflow));
+                        ctx.request_repaint();
+                    }
+                    out.inner
                 })
                 .inner
         })
