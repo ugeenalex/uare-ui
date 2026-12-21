@@ -57,12 +57,74 @@ pub fn section_header<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(
     }
 }
 
+fn card_rows_id() -> egui::Id {
+    egui::Id::unique("uare-card-rows")
+}
+
+/// Строки внутри карточки разделяются линиями: карточка включает счёт строк на время
+/// содержимого, возвращает прежнее состояние для [`end_card_rows`].
+pub(crate) fn begin_card_rows(ctx: &egui::Context) -> Option<u32> {
+    ctx.data_mut(|d| {
+        let was = d.get_temp::<Option<u32>>(card_rows_id()).flatten();
+        d.insert_temp(card_rows_id(), Some(0u32));
+        was
+    })
+}
+
+pub(crate) fn end_card_rows(ctx: &egui::Context, was: Option<u32>) {
+    ctx.data_mut(|d| d.insert_temp(card_rows_id(), was));
+}
+
+/// Начало строки свойства: в карточке между строками — линия `separator` во всю ширину
+/// содержимого, по середине промежутка. Возвращает высоту строки.
+pub fn row_start(ui: &mut Ui) -> f32 {
+    let n = ui.ctx().data(|d| d.get_temp::<Option<u32>>(card_rows_id()).flatten());
+    let Some(n) = n else { return theme::ROW_H };
+    if n > 0 {
+        let y = ui.cursor().top() - ui.spacing().item_spacing.y / 2.0 - 0.5;
+        let x0 = ui.cursor().left();
+        let x1 = x0 + ui.available_width();
+        ui.painter().hline(x0..=x1, y, Stroke::new(1.0, theme::p().separator));
+    }
+    ui.ctx().data_mut(|d| d.insert_temp(card_rows_id(), Some(n + 1)));
+    theme::CARD_ROW_H
+}
+
+/// Заголовок карточки над ней: шеврон в поле слева, название (`section_title`, `text_weak`)
+/// с отступом `inset` — вровень с подписями строк, кнопки справа. Щелчок сворачивает.
+/// Возвращает, открыта ли карточка.
+pub(crate) fn card_title(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), inset: f32) -> bool {
+    let id = ui.make_persistent_id(id);
+    let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), id, true);
+    let (rect, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 28.0), Sense::click());
+    if resp.clicked() {
+        state.toggle(ui);
+    }
+    if resp.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    let open = state.is_open();
+    let mut tools_ui =
+        ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink2(egui::vec2(6.0, 0.0))).layout(egui::Layout::right_to_left(egui::Align::Center)));
+    tools(&mut tools_ui);
+    let tools_left = if tools_ui.min_rect().width() > 1.0 { tools_ui.min_rect().left() - 8.0 } else { rect.right() - 4.0 };
+    let src = if open { icons::CHEVRON_DOWN } else { icons::CHEVRON_RIGHT };
+    let icon_rect = egui::Rect::from_center_size(rect.left_center() + egui::vec2(inset / 2.0 - 1.0, 0.0), egui::vec2(11.0, 11.0));
+    egui::Image::new(src).tint(theme::p().text_weak).paint_at(ui, icon_rect);
+    let text_rect = egui::Rect::from_min_max(rect.min + egui::vec2(inset, 0.0), egui::pos2(tools_left, rect.bottom()));
+    truncated(ui, &resp, text_rect, title, theme::section_title(), theme::p().text_weak);
+    state.store(ui.ctx());
+    open
+}
+
 /// Строка «подпись — содержимое» с фиксированной колонкой подписей.
 pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let h = row_start(ui);
     ui.horizontal(|ui| {
-        ui.set_min_height(theme::ROW_H);
-        let (rect, resp) = ui.allocate_exact_size(egui::vec2(theme::LABEL_W, theme::ROW_H), Sense::hover());
-        truncated(ui, &resp, rect, label, theme::body(), theme::p().text_weak);
+        ui.set_min_height(h);
+        let (rect, resp) = ui.allocate_exact_size(egui::vec2(theme::LABEL_W, h), Sense::hover());
+        let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
+        truncated(ui, &resp, rect, label, theme::body(), color);
         add(ui)
     })
     .inner

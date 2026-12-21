@@ -410,10 +410,12 @@ pub fn window(
         columns(
             ui,
             |ui| {
-                // поля настроек — одной колонкой у правого края (см. [`setting`])
+                // настройки — вровень с картинкой предпросмотра, а не с её подписью сверху
+                ui.add_space(theme::ROW_H + ui.spacing().item_spacing.y);
+                // числовые поля — шириной 66 и место под единицы
                 let grid = crate::widgets::field_w(ui);
                 ui.ctx().data_mut(|d| d.insert_temp(crate::widgets::field_w_key(), VALUE_COL));
-                settings(ui, tab);
+                settings_column(ui, |ui| settings(ui, tab));
                 ui.ctx().data_mut(|d| d.insert_temp(crate::widgets::field_w_key(), grid));
             },
             |ui| preview.show(ui),
@@ -472,42 +474,71 @@ fn footer(ui: &mut Ui, dest: &mut String, kind: Dest) -> Option<Action> {
     action
 }
 
-/// Колонка значений окна экспорта: поле 66 и место под единицы.
-const VALUE_COL: f32 = 66.0 + crate::number::SLOT + 4.0;
+fn label_col_id() -> egui::Id {
+    egui::Id::unique("uare-export-label-col")
+}
 
-/// Строка настроек окна экспорта: подпись слева цветом `text`, значение — в колонке у правого
-/// края (числовые поля с единицами, тумблеры начинаются у одной вертикали).
+fn label_max_id() -> egui::Id {
+    egui::Id::unique("uare-export-label-max")
+}
+
+/// Строка настроек окна экспорта: подпись слева цветом `text`, значение — сразу за колонкой
+/// подписей (по самой длинной подписи вкладки), так что поля, тумблеры и сегменты стоят на
+/// одной вертикали и не отрываются от текста. Не помещается — встаёт вплотную к своей подписи.
 pub fn setting<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let col: f32 = ui.ctx().data(|d| d.get_temp(label_col_id())).unwrap_or(theme::LABEL_W);
+    let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
+    let text_w = ui.painter().layout_no_wrap(label.to_owned(), theme::body(), color).size().x;
+    ui.ctx().data_mut(|d| {
+        let m: f32 = d.get_temp(label_max_id()).unwrap_or(0.0);
+        d.insert_temp(label_max_id(), m.max(text_w));
+    });
+    let width_id = egui::Id::unique("uare-export-setting-w").with(label);
+    let content_w: f32 = ui.ctx().data(|d| d.get_temp(width_id)).unwrap_or(0.0);
     ui.horizontal(|ui| {
         ui.set_min_height(theme::ROW_H);
-        let room = ui.available_width() - VALUE_COL - ui.spacing().item_spacing.x;
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(room.max(40.0), theme::ROW_H), Sense::hover());
-        let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
+        let gap = ui.spacing().item_spacing.x;
+        let own = text_w + 12.0;
+        let w = if col + gap + content_w <= ui.available_width() { col } else { own };
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, theme::ROW_H), Sense::hover());
         crate::widgets::truncated(ui, &resp, rect, label, theme::body(), color);
-        add(ui)
+        let start = ui.cursor().left();
+        let r = add(ui);
+        let used = ui.min_rect().right() - start;
+        if (used - content_w).abs() > 0.5 {
+            ui.ctx().data_mut(|d| d.insert_temp(width_id, used));
+            ui.ctx().request_repaint();
+        }
+        r
     })
     .inner
 }
 
-/// То же для значения шире колонки (сегменты): прижато к правому краю полей.
+/// То же, что [`setting`] (сегменты встают в ту же колонку).
 pub fn setting_wide<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
-    let row = Vec2::new(ui.available_width(), theme::ROW_H);
-    ui.allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-        let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
-        ui.label(RichText::new(label).color(color));
-        ui.allocate_ui_with_layout(ui.available_size(), egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            ui.add_space(crate::number::SLOT + 4.0);
-            add(ui)
-        })
-        .inner
-    })
-    .inner
+    setting(ui, label, add)
 }
 
 /// Тумблер в колонке значений.
 pub fn setting_switch(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
     setting(ui, label, |ui| crate::controls::switch(ui, on))
 }
+
+/// Колонка подписей настроек: по самой длинной подписи прошлого кадра, не уже `LABEL_W`.
+fn settings_column(ui: &mut Ui, settings: impl FnOnce(&mut Ui)) {
+    ui.ctx().data_mut(|d| d.insert_temp(label_max_id(), 0.0f32));
+    settings(ui);
+    let max: f32 = ui.ctx().data(|d| d.get_temp(label_max_id())).unwrap_or(0.0);
+    let col = (max + 20.0).max(theme::LABEL_W).ceil();
+    let was: f32 = ui.ctx().data(|d| d.get_temp(label_col_id())).unwrap_or(theme::LABEL_W);
+    if (col - was).abs() > 0.5 {
+        ui.ctx().data_mut(|d| d.insert_temp(label_col_id(), col));
+        ui.ctx().request_repaint();
+    }
+}
+
+/// Числовое поле окна экспорта: 66 и место под единицы.
+const VALUE_COL: f32 = 66.0 + crate::number::SLOT + 4.0;
 
 /// Окно экспорта в две колонки: слева настройки (ширина [`SETTINGS_W`]), справа предпросмотр.
 pub fn columns(ui: &mut Ui, settings: impl FnOnce(&mut Ui), preview: impl FnOnce(&mut Ui)) {

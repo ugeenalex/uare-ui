@@ -262,26 +262,38 @@ pub fn icon_cell(ui: &mut Ui, src: egui::ImageSource<'static>, enabled: bool, hi
     }
 }
 
+/// Поле карточки слева — по нему же стоит её заголовок над ней.
+const CARD_PAD_L: f32 = 14.0;
+
 /// Карточка раздела «Свойств»: фон `card`, скругление 10, тонкое кольцо `separator`,
 /// внутри — заголовок с шевроном и содержимое. `tools` — кнопки справа в заголовке.
 pub fn card<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), add: impl FnOnce(&mut Ui) -> R) -> Option<R> {
     if flat(ui.ctx()) {
         return Some(flat_card(ui, title, tools, add));
     }
+    // заголовок — над карточкой, вровень с подписями строк; в карточке — строки с линиями
     let p = theme::p();
+    let open = crate::widgets::card_title(ui, id, title, tools, CARD_PAD_L);
+    if !open {
+        ui.add_space(4.0);
+        return None;
+    }
     let r = egui::Frame::new()
         .fill(p.card)
         .corner_radius(CornerRadius::same(theme::WINDOW_RADIUS))
         .stroke(Stroke::new(1.0, p.separator))
-        .inner_margin(egui::Margin { left: 14, right: 12, top: 4, bottom: 10 })
+        .inner_margin(egui::Margin { left: CARD_PAD_L as i8, right: 12, top: 2, bottom: 2 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             // поля — по ширине карточки, а не панели
             crate::widgets::fit_fields(ui);
-            crate::widgets::section_header(ui, id, title, tools, add)
+            let was = crate::widgets::begin_card_rows(ui.ctx());
+            let r = add(ui);
+            crate::widgets::end_card_rows(ui.ctx(), was);
+            r
         });
-    ui.add_space(8.0);
-    r.inner
+    ui.add_space(14.0);
+    Some(r.inner)
 }
 
 fn flat_id() -> egui::Id {
@@ -358,12 +370,22 @@ pub fn focus_ring(ui: &Ui, resp: &Response) {
 
 /// Строка «подпись … тумблер справа» во всю ширину — для списков опций (типы привязки).
 pub fn switch_row(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
+    // тумблер — у начала колонки полей, а длинная подпись отодвигает его вплотную к себе:
+    // не отрывается от текста на широкой панели
+    let h = crate::widgets::row_start(ui);
     ui.horizontal(|ui| {
-        ui.set_min_height(28.0);
+        ui.set_min_height(h);
         let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
-        let room = ui.available_width() - SWITCH.x - ui.spacing().item_spacing.x * 2.0;
-        crate::widgets::label_truncated(ui, label, room, color);
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| switch(ui, on)).inner
+        let gap = ui.spacing().item_spacing.x;
+        let text_w = ui.painter().layout_no_wrap(label.to_owned(), theme::body(), color).size().x;
+        let room = ui.available_width() - SWITCH.x - gap;
+        let w = text_w.min(room).max(theme::LABEL_W);
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w.min(room), h), Sense::hover());
+        crate::widgets::truncated(ui, &resp, rect, label, theme::body(), color);
+        if text_w > theme::LABEL_W {
+            ui.add_space(6.0);
+        }
+        switch(ui, on)
     })
     .inner
 }
