@@ -262,6 +262,34 @@ pub fn icon_cell(ui: &mut Ui, src: egui::ImageSource<'static>, enabled: bool, hi
     }
 }
 
+/// Вложенная карточка внутри карточки — настройки, что относятся к строке над ней
+/// (параметры включённого эффекта): фон `field`, скругление 8, отступ слева 12, свои линии
+/// между строками. Поля подстраиваются под её ширину.
+pub fn sub_card<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let p = theme::p();
+    ui.add_space(2.0);
+    let r = egui::Frame::new()
+        .fill(p.field)
+        .corner_radius(CornerRadius::same(8))
+        .outer_margin(egui::Margin { left: 12, right: 0, top: 0, bottom: 0 })
+        .inner_margin(egui::Margin { left: 12, right: 10, top: 2, bottom: 2 })
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let grid = crate::widgets::field_w(ui);
+            crate::widgets::fit_fields(ui);
+            let was = crate::widgets::begin_card_rows(ui.ctx());
+            let r = add(ui);
+            crate::widgets::end_card_rows(ui.ctx(), was);
+            ui.ctx().data_mut(|d| d.insert_temp(crate::widgets::field_w_key(), grid));
+            r
+        })
+        .inner;
+    ui.add_space(6.0);
+    // следующая строка карточки — без линии сверху: вложенная карточка уже отделяет
+    crate::widgets::reset_card_rows(ui.ctx());
+    r
+}
+
 /// Поле карточки слева — по нему же стоит её заголовок над ней.
 const CARD_PAD_L: f32 = 14.0;
 

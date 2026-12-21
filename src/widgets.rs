@@ -71,6 +71,15 @@ pub(crate) fn begin_card_rows(ctx: &egui::Context) -> Option<u32> {
     })
 }
 
+/// Следующая строка карточки — как первая, без линии сверху.
+pub(crate) fn reset_card_rows(ctx: &egui::Context) {
+    ctx.data_mut(|d| {
+        if d.get_temp::<Option<u32>>(card_rows_id()).flatten().is_some() {
+            d.insert_temp(card_rows_id(), Some(0u32));
+        }
+    });
+}
+
 pub(crate) fn end_card_rows(ctx: &egui::Context, was: Option<u32>) {
     ctx.data_mut(|d| d.insert_temp(card_rows_id(), was));
 }
