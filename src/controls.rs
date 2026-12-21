@@ -367,3 +367,19 @@ pub fn switch_row(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
     })
     .inner
 }
+
+/// Образец цвета с выбором цвета (sRGB без премультипликации) — фон холста в «Настройках
+/// проекта» обеих программ. Ширина — рамка поля первой колонки сетки, высота `FIELD_H`.
+pub fn color_swatch(ui: &mut Ui, rgba: &mut [u8; 4], enabled: bool) -> Response {
+    let w = crate::widgets::field_box_w(ui);
+    ui.add_enabled_ui(enabled, |ui| {
+        ui.spacing_mut().interact_size = Vec2::new(w, theme::FIELD_H);
+        let mut c = egui::Color32::from_rgba_unmultiplied(rgba[0], rgba[1], rgba[2], rgba[3]);
+        let r = egui::color_picker::color_edit_button_srgba(ui, &mut c, egui::color_picker::Alpha::OnlyBlend);
+        if r.changed() {
+            *rgba = c.to_srgba_unmultiplied();
+        }
+        r
+    })
+    .inner
+}
