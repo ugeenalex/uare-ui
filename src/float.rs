@@ -125,13 +125,14 @@ pub fn panel<R>(
     let out = area.show(ctx, |ui| {
         let (frame_rect, _) = ui.allocate_exact_size(rect.size(), Sense::hover());
         paint_card(ui, frame_rect, RADIUS, false);
-        let margin = if header { egui::Margin { left: 10, right: 10, top: 0, bottom: 8 } } else { egui::Margin::ZERO };
+        let pad = theme::EDGE as i8;
+        let margin = if header { egui::Margin { left: pad, right: pad, top: 4, bottom: pad - 4 } } else { egui::Margin::ZERO };
         let inner = frame_rect - margin;
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(egui::Layout::top_down(egui::Align::Min)));
         child.set_clip_rect(frame_rect.shrink(1.0));
         if header {
             let (h, _) = child.allocate_exact_size(Vec2::new(inner.width(), HEADER_H), Sense::hover());
-            child.painter().text(Pos2::new(h.left() + 2.0, h.center().y), egui::Align2::LEFT_CENTER, title, theme::title(), p.text);
+            child.painter().text(Pos2::new(h.left(), h.center().y), egui::Align2::LEFT_CENTER, title, theme::title(), p.text);
             let mut tools = child.new_child(egui::UiBuilder::new().max_rect(h).layout(egui::Layout::right_to_left(egui::Align::Center)));
             collapse_button(&mut tools, dock);
         }
@@ -213,11 +214,11 @@ pub fn popover<R>(ctx: &egui::Context, id: &str, key: usize, anchor: Rect, width
                 .corner_radius(CornerRadius::same(RADIUS))
                 .stroke(Stroke::new(1.0, ring))
                 .shadow(theme::panel_shadow())
-                .inner_margin(egui::Margin { left: 12, right: 12, top: 0, bottom: 10 })
+                .inner_margin(egui::Margin { left: theme::EDGE as i8, right: theme::EDGE as i8, top: 4, bottom: theme::EDGE as i8 - 4 })
                 .show(ui, |ui| {
                     // область помнит размер прошлого кадра как предел: снимаем его, иначе
                     // выросшее содержимое уходит в прокрутку
-                    let inner_w = width - 24.0;
+                    let inner_w = width - theme::EDGE * 2.0;
                     ui.set_width(inner_w);
                     ui.set_max_width(inner_w);
                     ui.set_max_height(max_h - 10.0);

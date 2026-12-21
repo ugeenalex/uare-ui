@@ -115,6 +115,11 @@ pub fn caption(ui: &mut Ui, label: &str) {
     ui.label(RichText::new(label).color(theme::p().text_weak));
 }
 
+/// Ключ ширины колонки полей в данных контекста — окно экспорта ставит свою на время настроек.
+pub(crate) fn field_w_key() -> egui::Id {
+    field_w_id()
+}
+
 fn field_w_id() -> egui::Id {
     egui::Id::unique("ukey-field-width")
 }

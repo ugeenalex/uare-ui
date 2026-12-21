@@ -10,7 +10,7 @@
 
 use crate::i18n::t;
 use crate::{icons, theme};
-use egui::{Color32, ColorImage, Rect, RichText, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2};
+use egui::{Color32, ColorImage, Rect, Response, RichText, Sense, Stroke, StrokeKind, TextureHandle, TextureOptions, Ui, Vec2};
 use std::sync::mpsc::{self, Receiver};
 
 /// Наибольшая сторона картинки предпросмотра: крупнее в окне не нужно.
@@ -182,21 +182,18 @@ impl Preview {
         let item_count = self.items.len();
         self.selected = self.selected.min(item_count.saturating_sub(1));
 
-        // сверху — имя, размер и управление
+        // сверху — имя файла; справа фон-шахматка и воспроизведение
         ui.horizontal(|ui| {
             ui.set_min_height(theme::ROW_H);
-            match self.items.get(self.selected) {
-                Some(item) => {
-                    let size = format!("{}{} × {} px", if item.approx { "≈ " } else { "" }, item.size[0], item.size[1]);
-                    ui.add(egui::Label::new(RichText::new(&item.name).color(pal.text)).truncate());
-                    ui.label(RichText::new(size).font(theme::mono()).color(pal.text_weak));
-                }
-                None => {
-                    ui.label(RichText::new(t("Предпросмотр", "Preview")).color(pal.text_weak));
-                }
-            }
+            let name = self.items.get(self.selected).map(|i| i.name.clone());
+            let room = (ui.available_width() - 160.0).max(60.0);
+            match name {
+                Some(name) => crate::widgets::label_truncated(ui, &name, room, pal.text),
+                None => crate::widgets::label_truncated(ui, t("Предпросмотр", "Preview"), room, pal.text_weak),
+            };
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.add(crate::controls::Switch::new(&mut self.checker, t("шахматка", "checker")));
+                crate::controls::switch(ui, &mut self.checker).on_hover_text(t("Шахматка под прозрачным", "Checkerboard under transparency"));
+                ui.label(RichText::new(t("Фон", "Background")).color(pal.text));
                 if self.items.get(self.selected).is_some_and(|i| i.frames.len() > 1) {
                     let (icon, hint) =
                         if self.playing { (icons::PAUSE, t("Пауза", "Pause")) } else { (icons::PLAY, t("Воспроизвести", "Play")) };
@@ -207,7 +204,7 @@ impl Preview {
             });
         });
 
-        let strip_h = if item_count > 1 { 64.0 } else { 0.0 };
+        let strip_h = if item_count > 1 { 66.0 } else { 0.0 };
         let avail = ui.available_size();
         let area = Vec2::new(avail.x, (avail.y - strip_h).max(120.0));
         let (rect, _) = ui.allocate_exact_size(area, Sense::hover());
@@ -252,33 +249,32 @@ impl Preview {
         ui.painter().image(tex.id(), image, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
         // граница картинки, чтобы прозрачные края были видны и без шахматки
         ui.painter().rect_stroke(image, 0.0, Stroke::new(1.0, pal.button_stroke), StrokeKind::Outside);
+        // настоящий размер файла (и кадр анимации) — плашкой в левом нижнем углу предпросмотра
+        let mut badge = format!("{}{} × {} px", if item.approx { "≈ " } else { "" }, item.size[0], item.size[1]);
         if n > 1 {
-            let label = format!("{} / {n}", self.frame + 1);
-            ui.painter().text(rect.left_bottom() + Vec2::new(0.0, 6.0), egui::Align2::LEFT_BOTTOM, label, theme::mono(), pal.text_weak);
+            badge = format!("{badge}   {} / {n}", self.frame + 1);
         }
+        let galley = ui.painter().layout_no_wrap(badge, theme::mono(), pal.text_weak);
+        let at = rect.left_bottom() + Vec2::new(-4.0, 4.0);
+        let chip = Rect::from_min_size(at - Vec2::new(0.0, galley.size().y + 6.0), galley.size() + Vec2::new(12.0, 6.0));
+        ui.painter().rect_filled(chip, 5.0, pal.panel.gamma_multiply(0.92));
+        ui.painter().galley(chip.min + Vec2::new(6.0, 3.0), galley, pal.text_weak);
     }
 
-    /// Лента файлов: миниатюры, щелчок выбирает; стрелки — соседний файл.
+    /// Лента файлов: миниатюры от левого края, щелчок выбирает.
     fn strip(&mut self, ui: &mut Ui) {
         let pal = theme::p();
-        ui.add_space(6.0);
+        ui.add_space(8.0);
         ui.horizontal(|ui| {
-            if icons::button(ui, icons::CHEVRON_LEFT, t("Предыдущий файл", "Previous file")).clicked() {
-                self.select(self.selected.saturating_sub(1));
-            }
-            ui.label(RichText::new(format!("{} / {}", self.selected + 1, self.items.len())).font(theme::mono()).color(pal.text_weak));
-            if icons::button(ui, icons::CHEVRON_RIGHT, t("Следующий файл", "Next file")).clicked() {
-                self.select((self.selected + 1).min(self.items.len() - 1));
-            }
             egui::ScrollArea::horizontal().id_salt("export-strip").show(ui, |ui| {
                 ui.horizontal(|ui| {
                     let mut pick = None;
                     for (i, item) in self.items.iter().enumerate() {
-                        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(52.0), Sense::click());
+                        let (rect, resp) = ui.allocate_exact_size(Vec2::splat(50.0), Sense::click());
                         let selected = i == self.selected;
                         ui.painter().rect_filled(
                             rect,
-                            4.0,
+                            6.0,
                             if selected {
                                 pal.selection
                             } else if resp.hovered() {
@@ -293,7 +289,7 @@ impl Preview {
                             ui.painter().image(tex.id(), image, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
                         }
                         if selected {
-                            ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.5, pal.accent), StrokeKind::Inside);
+                            ui.painter().rect_stroke(rect, 6.0, Stroke::new(1.5, pal.accent), StrokeKind::Inside);
                         }
                         let resp = resp.on_hover_text(format!("{} · {} × {} px", item.name, item.size[0], item.size[1]));
                         if resp.clicked() {
@@ -355,6 +351,8 @@ pub struct Tab<'a> {
     pub label: &'a str,
     /// Недоступная вкладка видна, но не выбирается (например, «Выделенное» без выделения).
     pub enabled: bool,
+    /// Что делает вкладка — в «?» заголовка окна; пустая — без «?».
+    pub help: &'a str,
 }
 
 /// Что нажали в окне.
@@ -392,23 +390,35 @@ pub fn window(
         action = Some(Action::Cancel);
     }
     let pal = theme::p();
-    egui::Modal::new(egui::Id::unique("uare-export-window")).show(ctx, |ui| {
+    egui::Modal::new(egui::Id::unique("uare-export-window")).frame(theme::modal_frame(ctx)).show(ctx, |ui| {
         ui.horizontal(|ui| {
             ui.label(RichText::new(t("Экспорт", "Export")).font(theme::title()).color(pal.text));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if icons::button(ui, icons::CLOSE, t("Закрыть (Esc)", "Close (Esc)")).clicked() {
                     action = Some(Action::Cancel);
                 }
+                // что делает вкладка — «?» рядом с крестиком
+                if let Some(help) = tabs.get(*active).map(|t| t.help).filter(|h| !h.is_empty()) {
+                    crate::controls::help(ui, help);
+                }
             });
         });
-        ui.add_space(4.0);
+        ui.add_space(6.0);
         tab_bar(ui, tabs, active);
-        ui.add_space(8.0);
+        ui.add_space(14.0);
         let tab = *active;
-        columns(ui, |ui| settings(ui, tab), |ui| preview.show(ui));
-        ui.add_space(8.0);
-        ui.separator();
-        ui.add_space(4.0);
+        columns(
+            ui,
+            |ui| {
+                // поля настроек — одной колонкой у правого края (см. [`setting`])
+                let grid = crate::widgets::field_w(ui);
+                ui.ctx().data_mut(|d| d.insert_temp(crate::widgets::field_w_key(), VALUE_COL));
+                settings(ui, tab);
+                ui.ctx().data_mut(|d| d.insert_temp(crate::widgets::field_w_key(), grid));
+            },
+            |ui| preview.show(ui),
+        );
+        ui.add_space(12.0);
         if let Some(a) = footer(ui, dest, kind) {
             action = Some(a);
         }
@@ -431,7 +441,9 @@ fn footer(ui: &mut Ui, dest: &mut String, kind: Dest) -> Option<Action> {
             Dest::File => t("Файл", "File"),
             Dest::Folder => t("Папка", "Folder"),
         };
-        ui.add_sized([56.0, theme::ROW_H], egui::Label::new(RichText::new(label).color(pal.text_weak)));
+        // подпись — по левому краю, вровень с подписями настроек
+        let (rect, _) = ui.allocate_exact_size(Vec2::new(56.0, theme::ROW_H), Sense::hover());
+        ui.painter().text(rect.left_center(), egui::Align2::LEFT_CENTER, label, theme::body(), pal.text_weak);
         let hint = match kind {
             Dest::File => t("путь к файлу", "path to the file"),
             Dest::Folder => t("путь к папке", "path to the folder"),
@@ -460,6 +472,43 @@ fn footer(ui: &mut Ui, dest: &mut String, kind: Dest) -> Option<Action> {
     action
 }
 
+/// Колонка значений окна экспорта: поле 66 и место под единицы.
+const VALUE_COL: f32 = 66.0 + crate::number::SLOT + 4.0;
+
+/// Строка настроек окна экспорта: подпись слева цветом `text`, значение — в колонке у правого
+/// края (числовые поля с единицами, тумблеры начинаются у одной вертикали).
+pub fn setting<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    ui.horizontal(|ui| {
+        ui.set_min_height(theme::ROW_H);
+        let room = ui.available_width() - VALUE_COL - ui.spacing().item_spacing.x;
+        let (rect, resp) = ui.allocate_exact_size(Vec2::new(room.max(40.0), theme::ROW_H), Sense::hover());
+        let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
+        crate::widgets::truncated(ui, &resp, rect, label, theme::body(), color);
+        add(ui)
+    })
+    .inner
+}
+
+/// То же для значения шире колонки (сегменты): прижато к правому краю полей.
+pub fn setting_wide<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let row = Vec2::new(ui.available_width(), theme::ROW_H);
+    ui.allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
+        ui.label(RichText::new(label).color(color));
+        ui.allocate_ui_with_layout(ui.available_size(), egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.add_space(crate::number::SLOT + 4.0);
+            add(ui)
+        })
+        .inner
+    })
+    .inner
+}
+
+/// Тумблер в колонке значений.
+pub fn setting_switch(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
+    setting(ui, label, |ui| crate::controls::switch(ui, on))
+}
+
 /// Окно экспорта в две колонки: слева настройки (ширина [`SETTINGS_W`]), справа предпросмотр.
 pub fn columns(ui: &mut Ui, settings: impl FnOnce(&mut Ui), preview: impl FnOnce(&mut Ui)) {
     ui.horizontal_top(|ui| {
@@ -467,7 +516,7 @@ pub fn columns(ui: &mut Ui, settings: impl FnOnce(&mut Ui), preview: impl FnOnce
             ui.set_width(SETTINGS_W);
             settings(ui);
         });
-        ui.add_space(8.0);
+        ui.add_space(20.0);
         ui.allocate_ui_with_layout(PREVIEW_SIZE, egui::Layout::top_down(egui::Align::Min), |ui| {
             ui.set_min_size(PREVIEW_SIZE);
             preview(ui);

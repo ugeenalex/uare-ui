@@ -273,7 +273,7 @@ pub fn card<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), 
         .fill(p.card)
         .corner_radius(CornerRadius::same(theme::WINDOW_RADIUS))
         .stroke(Stroke::new(1.0, p.separator))
-        .inner_margin(egui::Margin { left: 10, right: 8, top: 2, bottom: 6 })
+        .inner_margin(egui::Margin { left: 14, right: 12, top: 4, bottom: 10 })
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             // поля — по ширине карточки, а не панели

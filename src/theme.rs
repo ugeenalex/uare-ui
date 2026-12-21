@@ -218,6 +218,15 @@ pub const LAYER_H: f32 = 34.0;
 pub const RADIUS: u8 = 6;
 pub const CARD_RADIUS: u8 = 9;
 pub const WINDOW_RADIUS: u8 = 10;
+/// Поле от внешней кромки окон, панелей и всплывающих панелей до содержимого — одно во всём
+/// интерфейсе.
+pub const EDGE: f32 = 20.0;
+const EDGE_I: i8 = 20;
+
+/// Рамка модального окна (экспорт, «Сохранить изменения?»): как у меню, с полем [`EDGE`].
+pub fn modal_frame(ctx: &egui::Context) -> egui::Frame {
+    egui::Frame::popup(&ctx.global_style()).inner_margin(Margin::same(EDGE_I)).corner_radius(CornerRadius::same(WINDOW_RADIUS))
+}
 
 /// Включает тему; вызывать при старте и при смене в настройках.
 pub fn apply(ctx: &egui::Context, light: bool) {
@@ -270,7 +279,7 @@ fn configure(style: &mut Style, light: bool) {
     s.item_spacing = egui::vec2(6.0, 6.0);
     s.button_padding = egui::vec2(10.0, 4.0);
     s.interact_size = egui::vec2(28.0, 26.0);
-    s.window_margin = Margin::same(12);
+    s.window_margin = Margin::same(EDGE_I);
     s.menu_margin = Margin::same(6);
     s.indent = 16.0;
     s.combo_width = 120.0;
