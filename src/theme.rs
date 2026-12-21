@@ -291,8 +291,8 @@ fn configure(style: &mut Style, light: bool) {
     v.window_stroke = Stroke::new(1.0, c.separator);
     v.window_corner_radius = CornerRadius::same(WINDOW_RADIUS);
     v.menu_corner_radius = CornerRadius::same(CARD_RADIUS);
-    v.window_shadow = egui::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if light { 40 } else { 110 }) };
-    v.popup_shadow = egui::Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if light { 32 } else { 90 }) };
+    v.window_shadow = egui::Shadow { offset: [0, 4], blur: 14, spread: 0, color: Color32::from_black_alpha(if light { 26 } else { 70 }) };
+    v.popup_shadow = egui::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(if light { 22 } else { 56 }) };
     // выделение — «таблетка» цвета акцента без обводки; текст на ней остаётся обычным
     v.selection.bg_fill = c.selection;
     v.selection.stroke = Stroke::new(1.0, c.text);
@@ -319,4 +319,11 @@ fn configure(style: &mut Style, light: bool) {
     }
     // рамка только у фокуса: тонкая, цвета акцента
     w.active.bg_stroke = Stroke::new(1.0, c.accent);
+}
+
+/// Тень плавающих панелей и полосы разделов: едва заметная, чтобы панели не «выпирали»
+/// над холстом (особенно над светлым).
+#[must_use]
+pub fn panel_shadow() -> egui::Shadow {
+    egui::Shadow { offset: [0, 1], blur: 6, spread: 0, color: Color32::from_black_alpha(if is_light() { 16 } else { 40 }) }
 }

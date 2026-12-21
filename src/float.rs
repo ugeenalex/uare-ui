@@ -212,7 +212,7 @@ pub fn popover<R>(ctx: &egui::Context, id: &str, key: usize, anchor: Rect, width
                 .fill(p.panel)
                 .corner_radius(CornerRadius::same(RADIUS))
                 .stroke(Stroke::new(1.0, ring))
-                .shadow(egui::Shadow { offset: [0, 10], blur: 30, spread: 0, color: Color32::from_black_alpha(if theme::is_light() { 38 } else { 120 }) })
+                .shadow(theme::panel_shadow())
                 .inner_margin(egui::Margin { left: 12, right: 10, top: 0, bottom: 10 })
                 .show(ui, |ui| {
                     // область помнит размер прошлого кадра как предел: снимаем его, иначе
@@ -246,7 +246,7 @@ pub fn collapse_button(ui: &mut Ui, dock: &mut Dock) {
 /// Карточка панели: фон `panel`, кольцо, мягкая тень.
 fn paint_card(ui: &Ui, r: Rect, radius: u8, hot: bool) {
     let p = theme::p();
-    let shadow = egui::Shadow { offset: [0, 10], blur: 30, spread: 0, color: Color32::from_black_alpha(if theme::is_light() { 38 } else { 120 }) };
+    let shadow = theme::panel_shadow();
     ui.painter().add(shadow.as_shape(r, CornerRadius::same(radius)));
     let fill = if hot { p.row_hover } else { p.panel };
     let ring = if theme::is_light() { Color32::from_black_alpha(26) } else { Color32::from_white_alpha(26) };
