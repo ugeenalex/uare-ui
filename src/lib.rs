@@ -20,6 +20,8 @@ pub mod controls;
 pub mod export;
 pub mod float;
 pub mod i18n;
+pub mod import;
+pub use image;
 pub mod icons;
 pub mod menu;
 pub mod number;

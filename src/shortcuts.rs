@@ -87,6 +87,8 @@ pub const EXPORT: Shortcut = Shortcut::ctrl(Key::E);
 /// Повторить последний экспорт с теми же настройками, без окна.
 pub const EXPORT_AGAIN: Shortcut = Shortcut::ctrl_shift(Key::E);
 pub const QUIT: Shortcut = Shortcut::ctrl(Key::Q);
+/// Импорт картинок, PSD и SVG (`import`).
+pub const IMPORT: Shortcut = Shortcut::ctrl(Key::I);
 
 // ---- Правка ----
 pub const UNDO: Shortcut = Shortcut::ctrl(Key::Z);
