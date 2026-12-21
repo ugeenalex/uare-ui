@@ -132,6 +132,30 @@ pub fn fit_fields(ui: &Ui) {
     ui.ctx().data_mut(|d| d.insert_temp(field_w_id(), w));
 }
 
+/// Фон строки списка (слои, состояния, кисти) в обеих программах: без полосы цвета и
+/// линий между строками; выделенная — «таблетка» `selection`, под курсором — `row_hover`,
+/// со скруглением `RADIUS` и отступом 2 от краёв, чтобы скругление было видно.
+/// `faint` — приглушённое выделение (активное состояние, когда фокус на слоях).
+pub fn paint_row(painter: &egui::Painter, rect: egui::Rect, hovered: bool, selected: bool, faint: bool) {
+    let p = theme::p();
+    let fill = if selected {
+        p.selection
+    } else if faint {
+        p.selection.gamma_multiply(0.45)
+    } else if hovered {
+        p.row_hover
+    } else {
+        return;
+    };
+    painter.rect_filled(row_pill(rect), theme::RADIUS, fill);
+}
+
+/// Прямоугольник «таблетки» строки — для своих рисунков поверх (рамка «внутрь» и т. п.).
+#[must_use]
+pub fn row_pill(rect: egui::Rect) -> egui::Rect {
+    rect.shrink2(egui::vec2(2.0, 1.0))
+}
+
 /// Ширина рамки поля в колонке (без слота под обозначение) — для образцов цвета и кнопок,
 /// которые должны совпадать с полями по краям.
 pub fn field_box_w(ui: &Ui) -> f32 {
