@@ -139,15 +139,42 @@ pub(crate) fn card_title(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(
     open
 }
 
+/// Цвет подписи строки: `text`, у вложенной — приглушённее, у недоступной — `text_weak`.
+#[must_use]
+pub fn label_color(ui: &Ui) -> egui::Color32 {
+    let p = theme::p();
+    if !ui.is_enabled() {
+        p.text_weak
+    } else if nest(ui) > 0.0 {
+        egui::Color32::from_rgb(mid(p.text.r(), p.text_weak.r()), mid(p.text.g(), p.text_weak.g()), mid(p.text.b(), p.text_weak.b()))
+    } else {
+        p.text
+    }
+}
+
+fn mid(a: u8, b: u8) -> u8 {
+    ((u16::from(a) * 2 + u16::from(b) * 3) / 5) as u8
+}
+
 /// Строка «подпись — содержимое» с фиксированной колонкой подписей.
 pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
+    row_tool(ui, label, |_| {}, add)
+}
+
+/// Строка с кнопкой-значком в конце колонки подписи (замок «Пропорционально»,
+/// «Развернуть»): колонки полей остаются те же, справа ничего не выступает.
+pub fn row_tool<R>(ui: &mut Ui, label: &str, tool: impl FnOnce(&mut Ui), add: impl FnOnce(&mut Ui) -> R) -> R {
     let h = row_start(ui);
     ui.horizontal(|ui| {
         ui.set_min_height(h);
         let (rect, resp) = ui.allocate_exact_size(egui::vec2(theme::LABEL_W, h), Sense::hover());
-        let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
+        let color = label_color(ui);
+        let mut tools = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(egui::Layout::right_to_left(egui::Align::Center)));
+        tool(&mut tools);
+        let tools_w = tools.min_rect().width();
+        let right = if tools_w > 1.0 { rect.right() - tools_w - 4.0 } else { rect.right() };
         // вложенная строка: подпись сдвинута, колонка полей — та же
-        let text = egui::Rect::from_min_max(rect.min + egui::vec2(nest(ui), 0.0), rect.max);
+        let text = egui::Rect::from_min_max(rect.min + egui::vec2(nest(ui), 0.0), egui::pos2(right, rect.bottom()));
         truncated(ui, &resp, text, label, theme::body(), color);
         add(ui)
     })
@@ -219,7 +246,8 @@ pub const TRAIL_W: f32 = 26.0;
 /// и начинаются там же, где поля, — всё стоит по одним вертикалям и не распирает панель.
 pub fn fit_fields(ui: &Ui) {
     let gap = ui.spacing().item_spacing.x;
-    let w = ((ui.available_width() - theme::LABEL_W - TRAIL_W - gap * 3.0) / 2.0).clamp(64.0, 160.0).floor();
+    // колонки до правого края: значки строки — в конце колонки подписи ([`row_tool`])
+    let w = ((ui.available_width() - theme::LABEL_W - gap * 2.0) / 2.0).clamp(64.0, 160.0).floor();
     ui.ctx().data_mut(|d| d.insert_temp(field_w_id(), w));
 }
 

@@ -521,7 +521,7 @@ pub fn setting_wide<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R)
 
 /// Тумблер в колонке значений.
 pub fn setting_switch(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
-    setting(ui, label, |ui| crate::controls::switch(ui, on))
+    ui.push_id(("setting-switch", label), |ui| setting(ui, label, |ui| crate::controls::switch(ui, on))).inner
 }
 
 /// Колонка подписей настроек: по самой длинной подписи прошлого кадра, не уже `LABEL_W`.

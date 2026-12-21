@@ -385,19 +385,23 @@ pub fn switch_row(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
     // тумблер — у начала колонки полей, а длинная подпись отодвигает его вплотную к себе:
     // не отрывается от текста на широкой панели
     let h = crate::widgets::row_start(ui);
-    ui.horizontal(|ui| {
-        ui.set_min_height(h);
-        let color = if ui.is_enabled() { theme::p().text } else { theme::p().text_weak };
-        let gap = ui.spacing().item_spacing.x;
-        let text_w = ui.painter().layout_no_wrap(label.to_owned(), theme::body(), color).size().x;
-        let room = ui.available_width() - SWITCH.x - gap;
-        let w = text_w.min(room).max(theme::LABEL_W);
-        let (rect, resp) = ui.allocate_exact_size(Vec2::new(w.min(room), h), Sense::hover());
-        crate::widgets::truncated(ui, &resp, rect, label, theme::body(), color);
-        if text_w > theme::LABEL_W {
-            ui.add_space(6.0);
-        }
-        switch(ui, on)
+    // id тумблера — по подписи: строки, что появляются выше, не сдвигают его анимацию
+    ui.push_id(("switch-row", label), |ui| {
+        ui.horizontal(|ui| {
+            ui.set_min_height(h);
+            let color = crate::widgets::label_color(ui);
+            let gap = ui.spacing().item_spacing.x;
+            let text_w = ui.painter().layout_no_wrap(label.to_owned(), theme::body(), color).size().x;
+            let room = ui.available_width() - SWITCH.x - gap;
+            let w = text_w.min(room).max(theme::LABEL_W);
+            let (rect, resp) = ui.allocate_exact_size(Vec2::new(w.min(room), h), Sense::hover());
+            crate::widgets::truncated(ui, &resp, rect, label, theme::body(), color);
+            if text_w > theme::LABEL_W {
+                ui.add_space(6.0);
+            }
+            switch(ui, on)
+        })
+        .inner
     })
     .inner
 }
