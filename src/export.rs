@@ -65,8 +65,8 @@ pub struct Preview {
     items: Vec<Item>,
     error: Option<String>,
     selected: usize,
-    /// Фон шахматкой (иначе — цвет рабочей области).
-    pub checker: bool,
+    /// Сплошной фон под прозрачным (цвет рабочей области); выключен — шахматка.
+    pub backdrop: bool,
     playing: bool,
     frame: usize,
     clock: f64,
@@ -80,7 +80,7 @@ impl std::fmt::Debug for Preview {
 
 impl Default for Preview {
     fn default() -> Self {
-        Self { wanted: None, queued: None, running: None, items: Vec::new(), error: None, selected: 0, checker: true, playing: true, frame: 0, clock: 0.0 }
+        Self { wanted: None, queued: None, running: None, items: Vec::new(), error: None, selected: 0, backdrop: false, playing: true, frame: 0, clock: 0.0 }
     }
 }
 
@@ -182,7 +182,7 @@ impl Preview {
         let item_count = self.items.len();
         self.selected = self.selected.min(item_count.saturating_sub(1));
 
-        // сверху — имя файла; справа фон-шахматка и воспроизведение
+        // сверху — имя файла; справа фон и воспроизведение
         ui.horizontal(|ui| {
             ui.set_min_height(theme::ROW_H);
             let name = self.items.get(self.selected).map(|i| i.name.clone());
@@ -192,7 +192,7 @@ impl Preview {
                 None => crate::widgets::label_truncated(ui, t("Предпросмотр", "Preview"), room, pal.text_weak),
             };
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                crate::controls::switch(ui, &mut self.checker).on_hover_text(t("Шахматка под прозрачным", "Checkerboard under transparency"));
+                crate::controls::switch(ui, &mut self.backdrop).on_hover_text(t("Сплошной фон вместо шахматки", "Solid background instead of checkerboard"));
                 ui.label(RichText::new(t("Фон", "Background")).color(pal.text));
                 if self.items.get(self.selected).is_some_and(|i| i.frames.len() > 1) {
                     let (icon, hint) =
@@ -243,7 +243,7 @@ impl Preview {
         }
         let tex = &item.frames[self.frame.min(n - 1)];
         let image = fit(rect, tex.size_vec2(), item.size);
-        if self.checker {
+        if !self.backdrop {
             checkerboard(ui.painter(), image);
         }
         ui.painter().image(tex.id(), image, Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0)), Color32::WHITE);
