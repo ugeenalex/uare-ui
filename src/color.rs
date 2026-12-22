@@ -478,10 +478,10 @@ fn knob(painter: &egui::Painter, center: Pos2, fill: Color32) {
 }
 
 /// Всплывающее окно цвета рядом с точкой `anchor` (место щелчка): слева от неё в правой
-/// половине экрана, справа — в левой. Заголовок `title` с крестиком, поле [`theme::EDGE`].
-/// Закрывается крестиком, Esc и щелчком в любом другом месте, кроме случая `keep_open`
+/// половине экрана, справа — в левой; без заголовка — и так ясно, что это цвет, поле
+/// [`theme::EDGE`]. Закрывается Esc и щелчком в любом другом месте, кроме случая `keep_open`
 /// (включена пипетка). Возвращает содержимое и `false`, если окно надо закрыть.
-pub fn popup<R>(ctx: &egui::Context, anchor: Pos2, title: &str, keep_open: bool, add: impl FnOnce(&mut Ui) -> R) -> (R, bool) {
+pub fn popup<R>(ctx: &egui::Context, anchor: Pos2, keep_open: bool, add: impl FnOnce(&mut Ui) -> R) -> (R, bool) {
     let screen = ctx.content_rect();
     let (pivot, pos) = if anchor.x > screen.center().x {
         (egui::Align2::RIGHT_TOP, Pos2::new(anchor.x - 18.0, anchor.y - 24.0))
@@ -497,15 +497,6 @@ pub fn popup<R>(ctx: &egui::Context, anchor: Pos2, title: &str, keep_open: bool,
             frame
                 .show(ui, |ui| {
                     ui.set_width(WIDTH);
-                    ui.horizontal(|ui| {
-                        ui.label(egui::RichText::new(title).font(theme::title()).color(theme::p().text));
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if icons::button(ui, icons::CLOSE, t("Закрыть (Esc)", "Close (Esc)")).clicked() {
-                                open = false;
-                            }
-                        });
-                    });
-                    ui.add_space(6.0);
                     add(ui)
                 })
                 .inner
@@ -586,7 +577,7 @@ fn edit_shaped(ui: &mut Ui, rgba: &mut [f32; 4], opaque: bool, enabled: bool, si
     if let Some(o) = open.as_mut().filter(|o| o.owner == response.id) {
         o.picker.sync(Some(*rgba));
         let (picker, model) = (&mut o.picker, &mut o.model);
-        let ((), still) = popup(&ctx, o.anchor, t("Цвет", "Color"), false, |ui| picker.body(ui, model, false));
+        let ((), still) = popup(&ctx, o.anchor, false, |ui| picker.body(ui, model, false));
         if let Some(mut c) = o.picker.take_change() {
             if opaque {
                 c[3] = 1.0;
