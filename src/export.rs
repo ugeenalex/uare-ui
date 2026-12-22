@@ -326,23 +326,26 @@ fn fit(area: Rect, tex: Vec2, size: [u32; 2]) -> Rect {
     Rect::from_center_size(area.center(), aspect * k)
 }
 
-/// Шахматка под прозрачной картинкой.
+/// Сторона клетки шахматки, точки экрана.
+const CHECKER_CELL: f32 = 8.0;
+
+/// Шахматка под прозрачным: холст, предпросмотр, экспорт. Светлая в обеих темах, как в
+/// графических редакторах: её не спутать с цветным фоном, и тёмный рисунок на ней виден.
+/// Повторяющаяся текстура 2×2 — один прямоугольник при любом размере и масштабе.
 pub fn checkerboard(painter: &egui::Painter, rect: Rect) {
-    let cell = 8.0;
-    // светлая в обеих темах, как в графических редакторах: тёмный рисунок на ней виден
-    let (a, b) = (Color32::from_gray(250), Color32::from_gray(214));
-    painter.rect_filled(rect, 0.0, a);
-    #[allow(clippy::cast_possible_truncation)]
-    let (cols, rows) = ((rect.width() / cell).ceil() as i32, (rect.height() / cell).ceil() as i32);
-    for y in 0..rows {
-        for x in 0..cols {
-            if (x + y) % 2 == 0 {
-                #[allow(clippy::cast_precision_loss)]
-                let r = Rect::from_min_size(rect.min + Vec2::new(x as f32 * cell, y as f32 * cell), Vec2::splat(cell)).intersect(rect);
-                painter.rect_filled(r, 0.0, b);
-            }
-        }
-    }
+    let ctx = painter.ctx();
+    let id = egui::Id::unique("uare-checkerboard");
+    let cached: Option<egui::TextureHandle> = ctx.data(|d| d.get_temp(id));
+    let texture = cached.unwrap_or_else(|| {
+        let (a, b) = (Color32::from_gray(250), Color32::from_gray(214));
+        let image = egui::ColorImage::new([2, 2], vec![b, a, a, b]);
+        let texture = ctx.load_texture("uare-checkerboard", image, egui::TextureOptions::NEAREST_REPEAT);
+        ctx.data_mut(|d| d.insert_temp(id, texture.clone()));
+        texture
+    });
+    // клетки — от левого верхнего угла `rect`; одна текстура — две клетки
+    let uv = Rect::from_min_size(egui::Pos2::ZERO, rect.size() / (CHECKER_CELL * 2.0));
+    painter.image(texture.id(), rect, uv, Color32::WHITE);
 }
 
 /// Вкладка окна экспорта: тип экспорта со своими настройками.

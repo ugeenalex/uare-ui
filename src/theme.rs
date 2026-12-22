@@ -35,10 +35,8 @@ pub struct Palette {
     /// Строка списка: обычная и под курсором.
     pub row: Color32,
     pub row_hover: Color32,
-    /// Вьюпорт: фон, холст (активный/выключенный), его рамка, подписи.
+    /// Вьюпорт: фон, рамка холста (обычная / при обрезке экспорта), подписи.
     pub viewport: Color32,
-    pub canvas: Color32,
-    pub canvas_off: Color32,
     pub canvas_stroke: Color32,
     pub canvas_stroke_off: Color32,
     pub viewport_text: Color32,
@@ -82,8 +80,6 @@ pub const DARK: Palette = Palette {
     row: Color32::from_rgb(37, 37, 38),
     row_hover: Color32::from_rgb(48, 48, 51),
     viewport: Color32::from_gray(24),
-    canvas: Color32::from_gray(42),
-    canvas_off: Color32::from_gray(33),
     canvas_stroke: Color32::from_gray(100),
     canvas_stroke_off: Color32::from_gray(64),
     viewport_text: Color32::from_gray(140),
@@ -122,8 +118,6 @@ pub const LIGHT: Palette = Palette {
     row: Color32::from_rgb(236, 236, 238),
     row_hover: Color32::from_rgb(226, 226, 231),
     viewport: Color32::from_rgb(216, 216, 220),
-    canvas: Color32::from_rgb(244, 244, 246),
-    canvas_off: Color32::from_rgb(226, 226, 230),
     canvas_stroke: Color32::from_gray(140),
     canvas_stroke_off: Color32::from_gray(175),
     viewport_text: Color32::from_gray(90),
