@@ -327,7 +327,10 @@ fn fit(area: Rect, tex: Vec2, size: [u32; 2]) -> Rect {
 }
 
 /// Сторона клетки шахматки, точки экрана.
-const CHECKER_CELL: f32 = 8.0;
+pub const CHECKER_CELL: f32 = 8.0;
+/// Серые шахматки: угловая клетка тёмная, дальше через одну.
+pub const CHECKER_DARK: u8 = 214;
+pub const CHECKER_LIGHT: u8 = 250;
 
 /// Шахматка под прозрачным: холст, предпросмотр, экспорт. Светлая в обеих темах, как в
 /// графических редакторах: её не спутать с цветным фоном, и тёмный рисунок на ней виден.
@@ -337,7 +340,7 @@ pub fn checkerboard(painter: &egui::Painter, rect: Rect) {
     let id = egui::Id::unique("uare-checkerboard");
     let cached: Option<egui::TextureHandle> = ctx.data(|d| d.get_temp(id));
     let texture = cached.unwrap_or_else(|| {
-        let (a, b) = (Color32::from_gray(250), Color32::from_gray(214));
+        let (a, b) = (Color32::from_gray(CHECKER_LIGHT), Color32::from_gray(CHECKER_DARK));
         let image = egui::ColorImage::new([2, 2], vec![b, a, a, b]);
         let texture = ctx.load_texture("uare-checkerboard", image, egui::TextureOptions::NEAREST_REPEAT);
         ctx.data_mut(|d| d.insert_temp(id, texture.clone()));

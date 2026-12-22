@@ -156,6 +156,11 @@ fn mid(a: u8, b: u8) -> u8 {
     ((u16::from(a) * 2 + u16::from(b) * 3) / 5) as u8
 }
 
+/// Заглушка панели, которой нечего показать: текст `text_weak` по центру `area`.
+pub fn placeholder(ui: &Ui, area: egui::Rect, text: &str) {
+    ui.painter().text(area.center(), egui::Align2::CENTER_CENTER, text, theme::body(), theme::p().text_weak);
+}
+
 /// Строка «подпись — содержимое» с фиксированной колонкой подписей.
 pub fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     row_tool(ui, label, |_| {}, add)
