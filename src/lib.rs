@@ -10,6 +10,8 @@
 //! - [`about`] — окно «О программе» с проверкой обновлений;
 //! - [`start`] — стартовый экран: размер нового файла и недавние файлы;
 //! - [`tablet`], [`pen`] — перо планшета: нажим, XWayland, свой курсор;
+//! - [`recovery`] — автосохранение и восстановление после сбоя;
+//! - [`status`] — строка состояния с выбором масштаба;
 //! - [`config`] — запись файлов настроек;
 //! - [`i18n`] — язык строк самого крейта (русский / английский).
 //!
@@ -30,8 +32,10 @@ pub mod icons;
 pub mod menu;
 pub mod number;
 pub mod pen;
+pub mod recovery;
 pub mod shortcuts;
 pub mod start;
+pub mod status;
 pub mod tabs;
 pub mod theme;
 pub mod widgets;

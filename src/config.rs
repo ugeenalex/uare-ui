@@ -1,10 +1,18 @@
 //! Файлы настроек программ: общие значения и запись, которая не портит файл при сбое.
 
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Шаги масштаба интерфейса в меню «Настройки».
 pub const UI_SCALES: [f32; 7] = [0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 1.75];
+
+/// Папка настроек программы: `$XDG_CONFIG_HOME/<app>` или `~/.config/<app>`; во Flatpak —
+/// в песочнице приложения.
+#[must_use]
+pub fn dir(app: &str) -> Option<PathBuf> {
+    let home = || std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"));
+    std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).or_else(home).map(|base| base.join(app))
+}
 
 /// Записывает `bytes` во временный файл рядом и подменяет им `path`; папку создаёт.
 /// Сбой или нехватка места посреди записи не оставят половину файла.

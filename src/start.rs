@@ -321,7 +321,7 @@ fn recent_row(ui: &mut Ui, path: &Path) -> egui::Response {
 
 /// Когда файл менялся: «5 мин назад», «3 ч назад», «2 дн. назад», дальше — дата.
 /// Часовой пояс std не знает, поэтому без часов там, где нужна местная дата.
-fn format_time(time: SystemTime) -> String {
+pub(crate) fn format_time(time: SystemTime) -> String {
     let ago = SystemTime::now().duration_since(time).map_or(0, |d| d.as_secs());
     match ago {
         0..60 => t("только что", "just now").to_owned(),

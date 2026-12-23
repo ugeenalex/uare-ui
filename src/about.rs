@@ -101,7 +101,8 @@ impl About {
     }
 
     /// Окно по центру: иконка 96 px, название, версия и статус обновления, «Created by UAreCreative».
-    pub fn window(&mut self, ctx: &egui::Context, icon: ImageSource<'_>) {
+    /// `note` — строка под версией (чем рисуется холст).
+    pub fn window(&mut self, ctx: &egui::Context, icon: ImageSource<'_>, note: Option<&str>) {
         if !self.open {
             return;
         }
@@ -121,6 +122,9 @@ impl About {
                     ui.add_space(8.0);
                     ui.label(RichText::new(self.info.name).font(theme::title()).color(p.text));
                     ui.label(RichText::new(format!("{} {}", t("Версия", "Version"), self.info.version)).color(p.text_weak));
+                    if let Some(note) = note {
+                        ui.label(RichText::new(note).color(p.text_weak));
+                    }
                     ui.add_space(4.0);
                     match &update {
                         Update::Checking => {
