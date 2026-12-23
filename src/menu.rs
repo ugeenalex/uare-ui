@@ -10,6 +10,10 @@ use crate::theme;
 pub const MENU_W: f32 = 280.0;
 const MENU_ROW_H: f32 = 28.0;
 const MENU_GUTTER: f32 = 24.0;
+/// Наименьший просвет между названием и сочетанием клавиш.
+const HINT_GAP: f32 = 28.0;
+/// Уже подменю не бывает, даже если пункты короткие.
+const SUBMENU_MIN_W: f32 = 200.0;
 
 /// Отметка слева от пункта меню. `Space` — пустое место под отметку, чтобы текст стоял в одну линию с галочками.
 #[derive(Clone, Copy, PartialEq)]
@@ -40,11 +44,37 @@ pub fn check(ui: &mut Ui, value: &mut bool, label: &str, shortcut: &str) -> Resp
     r
 }
 
+/// Ширина самого длинного пункта этого меню. Пункты выше длинного ещё не знают о нём, поэтому
+/// берётся и ширина с прошлого кадра (первый кадр меню egui проводит невидимым, ради размеров).
+fn widest(ui: &Ui, needed: f32) -> f32 {
+    #[derive(Clone, Copy, Default)]
+    struct Widest {
+        pass: u64,
+        now: f32,
+        before: f32,
+    }
+    let id = egui::Id::unique("uare-menu-width").with(ui.layer_id());
+    let pass = ui.ctx().cumulative_pass_nr();
+    ui.ctx().data_mut(|d| {
+        let w = d.get_temp_mut_or_default::<Widest>(id);
+        if w.pass != pass {
+            *w = Widest { pass, now: 0.0, before: w.now };
+        }
+        w.now = w.now.max(needed.ceil());
+        w.now.max(w.before)
+    })
+}
+
 /// Пункт меню: название слева, сочетание клавиш (или пояснение) справа цветом `text_weak`.
 pub fn row(ui: &mut Ui, enabled: bool, mark: Mark, label: &str, shortcut: &str) -> Response {
     let sense = if enabled { Sense::click() } else { Sense::hover() };
-    // ширина — заданная меню через `set_min_width` (MENU_W), а не всё доступное место
-    let width = ui.min_rect().width().max(160.0);
+    let pad = ui.spacing().button_padding.x;
+    let gutter = if mark == Mark::None { 0.0 } else { MENU_GUTTER };
+    let font = egui::TextStyle::Button.resolve(ui.style());
+    let text_w = |text: &str| ui.painter().layout_no_wrap(text.to_owned(), font.clone(), egui::Color32::WHITE).size().x;
+    let hint_w = if shortcut.is_empty() { 0.0 } else { HINT_GAP + text_w(shortcut) };
+    // ширина — заданная меню через `set_min_width` (MENU_W) или по самому длинному пункту
+    let width = ui.min_rect().width().max(widest(ui, pad * 2.0 + gutter + text_w(label) + hint_w));
     let (rect, resp) = ui.allocate_exact_size(egui::vec2(width, MENU_ROW_H), sense);
     if ui.is_rect_visible(rect) {
         let p = theme::p();
@@ -54,7 +84,6 @@ pub fn row(ui: &mut Ui, enabled: bool, mark: Mark, label: &str, shortcut: &str) 
             painter.rect_filled(rect, w.corner_radius, w.weak_bg_fill);
         }
         let (text, weak) = if enabled { (p.text, p.text_weak) } else { (p.text_weak.gamma_multiply(0.6), p.text_weak.gamma_multiply(0.6)) };
-        let pad = ui.spacing().button_padding.x;
         let mid = rect.center().y;
         let mark_c = egui::pos2(rect.left() + pad + 7.0, mid);
         match mark {
@@ -75,8 +104,7 @@ pub fn row(ui: &mut Ui, enabled: bool, mark: Mark, label: &str, shortcut: &str) 
             }
             Mark::None | Mark::Space => {}
         }
-        let x = rect.left() + pad + if mark == Mark::None { 0.0 } else { MENU_GUTTER };
-        let font = egui::TextStyle::Button.resolve(ui.style());
+        let x = rect.left() + pad + gutter;
         painter.text(egui::pos2(x, mid), egui::Align2::LEFT_CENTER, label, font.clone(), text);
         if !shortcut.is_empty() {
             painter.text(egui::pos2(rect.right() - pad, mid), egui::Align2::RIGHT_CENTER, shortcut, font, weak);
@@ -93,6 +121,7 @@ pub fn submenu<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> e
     let height = std::mem::replace(&mut ui.spacing_mut().interact_size.y, MENU_ROW_H);
     let out = ui.menu_button(label, |ui| {
         ui.spacing_mut().interact_size.y = height;
+        ui.set_min_width(SUBMENU_MIN_W);
         add(ui)
     });
     ui.spacing_mut().interact_size.y = height;

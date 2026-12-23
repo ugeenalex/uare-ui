@@ -274,12 +274,16 @@ pub fn card<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), 
         ui.add_space(4.0);
         return None;
     }
+    // своя область: строка шире карточки обрежется в ней, а не растянет панель и не утащит
+    // за край карточки ниже
+    let mut area = ui.new_child(egui::UiBuilder::new().max_rect(ui.available_rect_before_wrap()));
+    let right = area.max_rect().right();
     let r = egui::Frame::new()
         .fill(p.card)
         .corner_radius(CornerRadius::same(theme::WINDOW_RADIUS))
         .stroke(Stroke::new(1.0, p.separator))
         .inner_margin(egui::Margin { left: CARD_PAD_L as i8, right: 12, top: 2, bottom: 2 })
-        .show(ui, |ui| {
+        .show(&mut area, |ui| {
             ui.set_width(ui.available_width());
             // поля — по ширине карточки, а не панели
             crate::widgets::fit_fields(ui);
@@ -288,6 +292,9 @@ pub fn card<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), 
             crate::widgets::end_card_rows(ui.ctx(), was);
             r
         });
+    let mut used = r.response.rect;
+    used.max.x = used.max.x.min(right);
+    ui.advance_cursor_after_rect(used);
     ui.add_space(14.0);
     Some(r.inner)
 }

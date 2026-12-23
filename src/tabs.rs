@@ -24,6 +24,8 @@ pub enum TabAction {
 
 /// Высота полосы вкладок.
 pub const TAB_H: f32 = 30.0;
+/// Поля полосы вкладок: сверху и снизу поровну, чтобы вкладка не липла к линейке холста.
+pub const MARGIN: egui::Margin = egui::Margin { left: 12, right: 12, top: 4, bottom: 4 };
 const TAB_MAX_W: f32 = 260.0;
 const CLOSE: f32 = 18.0;
 
