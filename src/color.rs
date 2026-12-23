@@ -150,17 +150,6 @@ pub fn paint_swatch(painter: &egui::Painter, rect: Rect, color: Option<[f32; 4]>
     }
 }
 
-/// Образец-кнопка в строке свойства: рамка поля первой колонки, щелчок — открыть окно цвета.
-pub fn swatch_button(ui: &mut Ui, color: Option<[f32; 4]>, active: bool) -> egui::Response {
-    let size = Vec2::new(crate::widgets::field_box_w(ui), theme::FIELD_H);
-    let (rect, response) = ui.allocate_exact_size(size, Sense::click());
-    paint_swatch(ui.painter(), rect, color, 4.0);
-    let p = theme::p();
-    let frame = if active { p.accent } else { p.button_stroke };
-    ui.painter().rect_stroke(rect, 4.0, Stroke::new(1.0, frame), egui::StrokeKind::Outside);
-    response.on_hover_text(t("Выбрать цвет…", "Pick a color…"))
-}
-
 /// Как показывать значение цвета.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ColorModel {

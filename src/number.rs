@@ -212,7 +212,6 @@ pub struct Slider<'a> {
     clamping: egui::SliderClamping,
     scale: f64,
     width: Option<f32>,
-    field: f32,
     lead: f32,
 }
 
@@ -227,7 +226,6 @@ impl<'a> Slider<'a> {
             clamping: egui::SliderClamping::Always,
             scale: 1.0,
             width: None,
-            field: 52.0,
             lead: 0.0,
         }
     }
@@ -274,12 +272,6 @@ impl<'a> Slider<'a> {
         self.width = Some(w);
         self
     }
-
-    /// Ширина поля значения при своей ширине дорожки (по умолчанию 52).
-    pub fn field_width(mut self, w: f32) -> Self {
-        self.field = w;
-        self
-    }
 }
 
 impl Slider<'_> {
@@ -298,7 +290,7 @@ impl Widget for Slider<'_> {
         // без своей ширины — по сетке полей: дорожка вровень с рамкой поля первой колонки,
         // поле — в начале второй (между ними — слот обозначения и промежуток колонок)
         let (rail, field, between) = match self.width {
-            Some(w) => (w, self.field, GAP + 2.0),
+            Some(w) => (w, 52.0, GAP + 2.0),
             None => {
                 let col = crate::widgets::field_w(ui);
                 (col - SLOT - GAP - self.lead, col - SLOT - GAP, SLOT + GAP + ui.spacing().item_spacing.x)

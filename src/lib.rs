@@ -10,6 +10,7 @@
 //! - [`about`] — окно «О программе» с проверкой обновлений;
 //! - [`start`] — стартовый экран: размер нового файла и недавние файлы;
 //! - [`tablet`], [`pen`] — перо планшета: нажим, XWayland, свой курсор;
+//! - [`config`] — запись файлов настроек;
 //! - [`i18n`] — язык строк самого крейта (русский / английский).
 //!
 //! Правила, по которым всё это сделано, — `docs/UI_GUIDELINES.md`.
@@ -18,6 +19,7 @@ pub mod about;
 pub mod camera;
 pub mod color;
 pub mod color_text;
+pub mod config;
 pub mod controls;
 pub mod export;
 pub mod float;

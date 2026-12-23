@@ -106,6 +106,10 @@ pub const SELECT_ALL: Shortcut = Shortcut::ctrl(Key::A);
 pub const DESELECT: Shortcut = Shortcut::key(Key::Escape);
 pub const GROUP: Shortcut = Shortcut::ctrl(Key::G);
 pub const UNGROUP: Shortcut = Shortcut::ctrl(Key::U);
+/// Как в Illustrator — то же, что [`UNGROUP`].
+pub const UNGROUP_ALT: Shortcut = Shortcut::ctrl_shift(Key::G);
+/// Соединить контуры (UDrawThis).
+pub const JOIN: Shortcut = Shortcut::ctrl(Key::J);
 pub const BRING_FORWARD: Shortcut = Shortcut::ctrl(Key::CloseBracket);
 pub const BRING_TO_FRONT: Shortcut = Shortcut::ctrl_shift(Key::CloseBracket);
 pub const SEND_BACKWARD: Shortcut = Shortcut::ctrl(Key::OpenBracket);

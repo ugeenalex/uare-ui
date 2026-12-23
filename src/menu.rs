@@ -88,6 +88,17 @@ pub fn row(ui: &mut Ui, enabled: bool, mark: Mark, label: &str, shortcut: &str) 
     resp
 }
 
+/// Строка с подменю — той же высоты, что пункты.
+pub fn submenu<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<Option<R>> {
+    let height = std::mem::replace(&mut ui.spacing_mut().interact_size.y, MENU_ROW_H);
+    let out = ui.menu_button(label, |ui| {
+        ui.spacing_mut().interact_size.y = height;
+        add(ui)
+    });
+    ui.spacing_mut().interact_size.y = height;
+    out
+}
+
 /// Пункт с сочетанием из общей таблицы: подпись справа берётся из самого сочетания.
 pub fn action(ui: &mut Ui, enabled: bool, label: &str, shortcut: &Shortcut) -> Response {
     row(ui, enabled, Mark::None, label, &shortcut.label())

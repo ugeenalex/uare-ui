@@ -4,8 +4,10 @@
 
 use egui::{Image, ImageSource, Response, Ui};
 
+pub const HOME: ImageSource<'static> = egui::include_image!("../assets/icons/focus-centered.svg");
+pub const ROTATE_CW: ImageSource<'static> = egui::include_image!("../assets/icons/rotate-clockwise.svg");
+pub const ROTATE_CCW: ImageSource<'static> = egui::include_image!("../assets/icons/rotate.svg");
 pub const CHEVRON_RIGHT: ImageSource<'static> = egui::include_image!("../assets/icons/chevron-right.svg");
-pub const CHEVRON_LEFT: ImageSource<'static> = egui::include_image!("../assets/icons/chevron-left.svg");
 pub const CHEVRON_DOWN: ImageSource<'static> = egui::include_image!("../assets/icons/chevron-down.svg");
 pub const CHEVRON_UP: ImageSource<'static> = egui::include_image!("../assets/icons/chevron-up.svg");
 pub const CLOSE: ImageSource<'static> = egui::include_image!("../assets/icons/x.svg");

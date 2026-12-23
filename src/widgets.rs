@@ -340,10 +340,3 @@ pub fn icon_toggle(ui: &mut Ui, src: egui::ImageSource<'static>, on: bool, hint:
     egui::Image::new(src).tint(tint).paint_at(ui, egui::Rect::from_center_size(rect.center(), egui::vec2(16.0, 16.0)));
     resp.on_hover_text(hint)
 }
-
-/// Заголовок панели: полужирное название на фоне панели, без полосы.
-pub fn panel_header(ui: &mut Ui, title: &str) {
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), 36.0), Sense::hover());
-    ui.painter().text(egui::pos2(rect.left() + 2.0, rect.center().y), egui::Align2::LEFT_CENTER, title, theme::title(), theme::p().text);
-    ui.add_space(2.0);
-}

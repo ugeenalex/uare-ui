@@ -6,6 +6,7 @@
 use std::ops::RangeInclusive;
 
 use egui::{Color32, CornerRadius, CursorIcon, ImageSource, Pos2, Rect, Sense, Stroke, Ui, Vec2};
+use serde::{Deserialize, Serialize};
 
 use crate::i18n::t;
 use crate::{icons, theme};
@@ -22,7 +23,7 @@ const GRIP: f32 = 6.0;
 
 /// Состояние одной панели: развёрнута ли и её ширина (у нижней — высота). Программа хранит его
 /// в своих настройках.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Dock {
     pub open: bool,
     pub size: f32,
@@ -31,6 +32,12 @@ pub struct Dock {
 impl Dock {
     pub const fn new(size: f32) -> Self {
         Self { open: true, size }
+    }
+
+    /// Для настроек: размер целым числом.
+    #[must_use]
+    pub fn rounded(self) -> Self {
+        Self { size: self.size.round(), ..self }
     }
 }
 
@@ -226,11 +233,10 @@ pub fn popover<R>(ctx: &egui::Context, id: &str, key: usize, anchor: Rect, width
     let max_h = (max_bottom - pos.y).max(120.0);
     let shown = egui::Area::new(egui::Id::unique(id).with(key)).order(egui::Order::Middle).fixed_pos(pos).movable(false).constrain(false).show(ctx, |ui| {
         let p = theme::p();
-        let ring = if theme::is_light() { Color32::from_black_alpha(26) } else { Color32::from_white_alpha(26) };
         egui::Frame::new()
             .fill(p.panel)
             .corner_radius(CornerRadius::same(RADIUS))
-            .stroke(Stroke::new(1.0, ring))
+            .stroke(Stroke::new(1.0, ring()))
             .shadow(theme::panel_shadow())
             .inner_margin(egui::Margin { left: theme::EDGE as i8, right: theme::EDGE as i8, top: 4, bottom: theme::EDGE as i8 - 4 })
             .show(ui, |ui| {
@@ -277,8 +283,31 @@ fn paint_card(ui: &Ui, r: Rect, radius: u8, hot: bool) {
     let shadow = theme::panel_shadow();
     ui.painter().add(shadow.as_shape(r, CornerRadius::same(radius)));
     let fill = if hot { p.row_hover } else { p.panel };
-    let ring = if theme::is_light() { Color32::from_black_alpha(26) } else { Color32::from_white_alpha(26) };
-    ui.painter().rect(r, CornerRadius::same(radius), fill, Stroke::new(1.0, ring), egui::StrokeKind::Inside);
+    ui.painter().rect(r, CornerRadius::same(radius), fill, Stroke::new(1.0, ring()), egui::StrokeKind::Inside);
+}
+
+/// Помещаются ли кнопки вьюпорта («?» и «Вписать холст») в свободную часть холста. На узком
+/// экране открытый раздел занимает её почти целиком, и кнопки заехали бы под панели.
+#[must_use]
+pub fn fits_view_buttons(free: Rect) -> bool {
+    free.width() >= 90.0
+}
+
+/// Плавающая карточка по содержимому — полоса инструментов: тот же вид, что у панелей.
+pub fn card<R>(ctx: &egui::Context, id: &str, pos: Pos2, margin: i8, add: impl FnOnce(&mut Ui) -> R) -> R {
+    let p = theme::p();
+    let frame = egui::Frame::new().fill(p.panel).stroke(Stroke::new(1.0, ring())).corner_radius(12).shadow(theme::panel_shadow()).inner_margin(margin);
+    let area = egui::Area::new(egui::Id::unique(id)).order(egui::Order::Middle).fixed_pos(pos).movable(false);
+    area.show(ctx, |ui| frame.show(ui, add).inner).inner
+}
+
+/// Кольцо карточек.
+fn ring() -> Color32 {
+    if theme::is_light() {
+        Color32::from_black_alpha(26)
+    } else {
+        Color32::from_white_alpha(26)
+    }
 }
 
 /// Полоса у внутреннего края: тянуть — менять ширину (у нижней панели — высоту).

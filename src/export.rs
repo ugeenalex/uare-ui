@@ -16,7 +16,7 @@ use std::sync::mpsc::{self, Receiver};
 /// Наибольшая сторона картинки предпросмотра: крупнее в окне не нужно.
 pub const PREVIEW_SIDE: u32 = 640;
 /// Ширина колонки настроек в окне экспорта.
-pub const SETTINGS_W: f32 = 320.0;
+pub const SETTINGS_W: f32 = 360.0;
 /// Размер панели предпросмотра в окне экспорта.
 pub const PREVIEW_SIZE: Vec2 = Vec2::new(480.0, 420.0);
 
@@ -391,6 +391,8 @@ pub fn window(
     }
     let pal = theme::p();
     egui::Modal::new(egui::Id::unique("uare-export-window")).frame(theme::modal_frame(ctx)).show(ctx, |ui| {
+        // ширина — по двум колонкам: иначе широкая строка первого кадра распёрла бы окно насовсем
+        ui.set_width(SETTINGS_W + COLUMNS_GAP + PREVIEW_SIZE.x);
         ui.horizontal(|ui| {
             ui.label(RichText::new(t("Экспорт", "Export")).font(theme::title()).color(pal.text));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -540,6 +542,9 @@ fn settings_column(ui: &mut Ui, settings: impl FnOnce(&mut Ui)) {
 /// Числовое поле окна экспорта: 66 и место под единицы.
 const VALUE_COL: f32 = 66.0 + crate::number::SLOT + 4.0;
 
+/// Просвет между настройками и предпросмотром.
+const COLUMNS_GAP: f32 = 32.0;
+
 /// Окно экспорта в две колонки: слева настройки (ширина [`SETTINGS_W`]), справа предпросмотр.
 pub fn columns(ui: &mut Ui, settings: impl FnOnce(&mut Ui), preview: impl FnOnce(&mut Ui)) {
     ui.horizontal_top(|ui| {
@@ -547,7 +552,7 @@ pub fn columns(ui: &mut Ui, settings: impl FnOnce(&mut Ui), preview: impl FnOnce
             ui.set_width(SETTINGS_W);
             settings(ui);
         });
-        ui.add_space(20.0);
+        ui.add_space(COLUMNS_GAP - ui.spacing().item_spacing.x);
         ui.allocate_ui_with_layout(PREVIEW_SIZE, egui::Layout::top_down(egui::Align::Min), |ui| {
             ui.set_min_size(PREVIEW_SIZE);
             preview(ui);

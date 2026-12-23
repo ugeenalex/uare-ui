@@ -1,6 +1,6 @@
 [package]
 name = "uare-ui"
-version = "0.23.0"
+version = "0.24.0"
 edition = "2021"
 license = "MIT"
 description = "Общий интерфейс UKeyAnimate и UDrawThis: тема, виджеты, меню, сочетания клавиш"
@@ -12,6 +12,7 @@ log = "0.4"
 psd = "0.3"
 resvg = { version = "0.45", default-features = false, features = ["text", "system-fonts", "memmap-fonts"] }
 raw-window-handle = "0.6"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 

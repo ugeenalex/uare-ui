@@ -246,22 +246,6 @@ pub fn icon_cells(ui: &mut Ui, items: &[(egui::ImageSource<'static>, bool, &str)
     hit
 }
 
-/// Кнопка-значок на подложке `button` (36×26) — ряды действий вроде выравнивания.
-pub fn icon_cell(ui: &mut Ui, src: egui::ImageSource<'static>, enabled: bool, hint: &str) -> Response {
-    let p = theme::p();
-    let (rect, resp) = ui.allocate_exact_size(Vec2::new(36.0, 26.0), if enabled { Sense::click() } else { Sense::hover() });
-    let fill = if enabled && resp.hovered() { p.button_hover } else { p.button };
-    ui.painter().rect_filled(rect, CornerRadius::same(theme::RADIUS), fill);
-    let tint = if enabled { p.text } else { p.text_weak.gamma_multiply(0.5) };
-    egui::Image::new(src).tint(tint).paint_at(ui, Rect::from_center_size(rect.center(), Vec2::splat(16.0)));
-    let resp = resp.on_hover_text(hint);
-    if enabled {
-        resp
-    } else {
-        resp.on_hover_cursor(egui::CursorIcon::NotAllowed)
-    }
-}
-
 /// Вложенные строки — настройки, что относятся к строке над ними (параметры включённого
 /// эффекта), как вложенный список в инспекторах macOS: та же карточка и те же колонки
 /// полей, подписи сдвинуты вправо на [`crate::widgets::NEST`], линии между строками

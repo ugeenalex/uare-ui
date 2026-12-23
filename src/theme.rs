@@ -104,7 +104,7 @@ pub const LIGHT: Palette = Palette {
     bg: Color32::from_rgb(245, 245, 247),
     panel: Color32::from_rgb(236, 236, 238),
     header: Color32::from_rgb(228, 228, 231),
-    field: Color32::from_rgb(255, 255, 255),
+    field: Color32::from_rgb(240, 240, 243),
     card: Color32::from_rgb(255, 255, 255),
     button: Color32::from_rgb(227, 227, 232),
     button_hover: Color32::from_rgb(216, 216, 221),
