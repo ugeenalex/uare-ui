@@ -76,6 +76,26 @@ fn lerp_color(a: Color32, b: Color32, t: f32) -> Color32 {
     Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
 }
 
+/// Выпадающий список шириной `width`: длинный выбор или место, где сегменты не помещаются.
+/// `changed()` — когда выбран другой вариант.
+pub fn select<T: PartialEq + Copy>(ui: &mut Ui, id: &str, value: &mut T, options: &[(T, &str)], width: f32) -> Response {
+    let before = *value;
+    let current = options.iter().find(|(v, _)| *v == before).map_or("", |(_, l)| *l);
+    let mut resp = egui::ComboBox::from_id_salt(id)
+        .width(width)
+        .selected_text(current)
+        .show_ui(ui, |ui| {
+            for &(v, label) in options {
+                ui.selectable_value(value, v, label);
+            }
+        })
+        .response;
+    if *value != before {
+        resp.mark_changed();
+    }
+    resp
+}
+
 /// Сегменты: выбор одного из 2–5 вариантов. Возвращает ответ всей полосы, `changed()` —
 /// когда выбран другой вариант. Недоступный вариант — `(value, label, false)` через [`segmented_with`].
 pub fn segmented<T: PartialEq + Copy>(ui: &mut Ui, value: &mut T, options: &[(T, &str)]) -> Response {

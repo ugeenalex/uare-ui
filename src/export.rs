@@ -17,6 +17,8 @@ use std::sync::mpsc::{self, Receiver};
 pub const PREVIEW_SIDE: u32 = 640;
 /// Ширина колонки настроек в окне экспорта.
 pub const SETTINGS_W: f32 = 360.0;
+/// Она же, когда в ней только поля, тумблеры и списки, без сегментов.
+pub const SETTINGS_NARROW_W: f32 = 230.0;
 /// Размер панели предпросмотра в окне экспорта.
 pub const PREVIEW_SIZE: Vec2 = Vec2::new(480.0, 420.0);
 
@@ -208,7 +210,8 @@ impl Preview {
         self.picture(ui, rect.shrink(12.0));
         if self.busy() {
             let r = Rect::from_min_size(rect.right_top() + Vec2::new(-30.0, 8.0), Vec2::splat(20.0));
-            ui.put(r, egui::Spinner::new().size(16.0));
+            // именно `paint_at`: `put` сдвинул бы раскладку, и лента запрыгнула бы на картинку
+            egui::Spinner::new().paint_at(ui, r.shrink(2.0));
         }
         if item_count > 1 {
             self.strip(ui);
@@ -374,7 +377,8 @@ pub enum Dest {
 }
 
 /// Общее окно экспорта: заголовок, вкладки сверху, настройки вкладки слева,
-/// предпросмотр справа, внизу строка «Куда» и кнопки. Esc — отмена.
+/// предпросмотр справа, внизу строка «Куда» и кнопки. Esc — отмена, а при открытом
+/// списке закрывает только список. `settings_w` — [`SETTINGS_W`] или [`SETTINGS_NARROW_W`].
 #[allow(clippy::too_many_arguments)]
 pub fn window(
     ctx: &egui::Context,
@@ -383,16 +387,17 @@ pub fn window(
     dest: &mut String,
     kind: Dest,
     preview: &mut Preview,
+    settings_w: f32,
     settings: impl FnOnce(&mut Ui, usize),
 ) -> Option<Action> {
     let mut action = None;
-    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) && !egui::Popup::is_any_open(ctx) {
         action = Some(Action::Cancel);
     }
     let pal = theme::p();
     egui::Modal::new(egui::Id::unique("uare-export-window")).frame(theme::modal_frame(ctx)).show(ctx, |ui| {
         // ширина — по двум колонкам: иначе широкая строка первого кадра распёрла бы окно насовсем
-        ui.set_width(SETTINGS_W + COLUMNS_GAP + PREVIEW_SIZE.x);
+        ui.set_width(settings_w + COLUMNS_GAP + PREVIEW_SIZE.x);
         ui.horizontal(|ui| {
             ui.label(RichText::new(t("Экспорт", "Export")).font(theme::title()).color(pal.text));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -411,6 +416,7 @@ pub fn window(
         let tab = *active;
         columns(
             ui,
+            settings_w,
             |ui| {
                 // настройки — вровень с картинкой предпросмотра, а не с её подписью сверху
                 ui.add_space(theme::ROW_H + ui.spacing().item_spacing.y);
@@ -521,6 +527,11 @@ pub fn setting_wide<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R)
     setting(ui, label, add)
 }
 
+/// Выпадающий список в колонке значений, шириной в неё.
+pub fn setting_select<T: PartialEq + Copy>(ui: &mut Ui, label: &str, value: &mut T, options: &[(T, &str)]) -> Response {
+    setting(ui, label, |ui| crate::controls::select(ui, label, value, options, VALUE_COL))
+}
+
 /// Тумблер в колонке значений.
 pub fn setting_switch(ui: &mut Ui, label: &str, on: &mut bool) -> Response {
     ui.push_id(("setting-switch", label), |ui| setting(ui, label, |ui| crate::controls::switch(ui, on))).inner
@@ -545,11 +556,11 @@ const VALUE_COL: f32 = 66.0 + crate::number::SLOT + 4.0;
 /// Просвет между настройками и предпросмотром.
 const COLUMNS_GAP: f32 = 32.0;
 
-/// Окно экспорта в две колонки: слева настройки (ширина [`SETTINGS_W`]), справа предпросмотр.
-pub fn columns(ui: &mut Ui, settings: impl FnOnce(&mut Ui), preview: impl FnOnce(&mut Ui)) {
+/// Окно экспорта в две колонки: слева настройки шириной `settings_w`, справа предпросмотр.
+pub fn columns(ui: &mut Ui, settings_w: f32, settings: impl FnOnce(&mut Ui), preview: impl FnOnce(&mut Ui)) {
     ui.horizontal_top(|ui| {
         ui.vertical(|ui| {
-            ui.set_width(SETTINGS_W);
+            ui.set_width(settings_w);
             settings(ui);
         });
         ui.add_space(COLUMNS_GAP - ui.spacing().item_spacing.x);
@@ -599,5 +610,32 @@ mod tests {
         }
         assert_eq!(calls, 1);
         assert!(p.busy());
+    }
+
+    /// Индикатор рендера не сдвигает раскладку: лента файлов стоит под картинкой и пока он крутится.
+    #[test]
+    fn strip_stays_in_place_while_busy() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx, false);
+        let file =
+            |name: &str| Rendered { name: name.to_owned(), size: [8, 8], approx: false, frames: vec![ColorImage::filled([8, 8], Color32::RED)], fps: 0.0 };
+        let mut preview = Preview::default();
+        preview.accept(&ctx, Ok(vec![file("a.png"), file("b.png")]));
+        let bottom = |preview: &mut Preview| {
+            let mut y = 0.0;
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                ui.allocate_ui(PREVIEW_SIZE, |ui| {
+                    preview.show(ui);
+                    y = ui.cursor().top();
+                });
+            });
+            out.textures_delta.clear();
+            y
+        };
+        let idle = bottom(&mut preview);
+        let (_tx, rx) = mpsc::channel();
+        preview.running = Some((1, rx));
+        assert!(preview.busy());
+        assert!((bottom(&mut preview) - idle).abs() < 0.5);
     }
 }
