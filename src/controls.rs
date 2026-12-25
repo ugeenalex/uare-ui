@@ -299,6 +299,42 @@ pub fn card<R>(ui: &mut Ui, id: &str, title: &str, tools: impl FnOnce(&mut Ui), 
     Some(r.inner)
 }
 
+/// Карточка, которая раскрыта, только когда её свойство есть у выделенного: `scope` — что
+/// выделено, `applied` — применено ли. Новое выделение раскрывает или сворачивает её заново,
+/// применение раскрывает; щелчок по заголовку действует до следующего выделения.
+pub fn card_when<R>(
+    ui: &mut Ui,
+    id: &str,
+    title: &str,
+    (scope, applied): (impl std::hash::Hash + std::fmt::Debug, bool),
+    tools: impl FnOnce(&mut Ui),
+    add: impl FnOnce(&mut Ui) -> R,
+) -> Option<R> {
+    let key = ui.make_persistent_id(id);
+    let now = (egui::Id::unique(scope), applied);
+    let was = ui.data_mut(|d| {
+        let slot = d.get_temp_mut_or_insert_with(key.with("scope"), || None::<(egui::Id, bool)>);
+        slot.replace(now)
+    });
+    if let Some(open) = auto_open(was, now) {
+        let mut state = egui::collapsing_header::CollapsingState::load_with_default_open(ui.ctx(), key, open);
+        state.set_open(open);
+        state.store(ui.ctx());
+    }
+    card(ui, id, title, tools, add)
+}
+
+/// Что сделать с карточкой [`card_when`]; `None` — оставить как есть. Свойство убрали —
+/// карточка не захлопывается под рукой.
+fn auto_open(was: Option<(egui::Id, bool)>, now: (egui::Id, bool)) -> Option<bool> {
+    match was {
+        Some((scope, _)) if scope != now.0 => Some(now.1),
+        Some((_, false)) if now.1 => Some(true),
+        Some(_) => None,
+        None => Some(now.1),
+    }
+}
+
 fn flat_id() -> egui::Id {
     egui::Id::unique("uare-flat-cards")
 }
@@ -407,4 +443,20 @@ pub fn color_swatch(ui: &mut Ui, rgba: &mut [u8; 4], enabled: bool) -> Response 
         *rgba = crate::color::to_rgba8(c);
     }
     r
+}
+
+#[cfg(test)]
+mod card_tests {
+    use super::*;
+
+    #[test]
+    fn card_follows_selection_and_application() {
+        let (a, b) = (egui::Id::new("a"), egui::Id::new("b"));
+        assert_eq!(auto_open(None, (a, false)), Some(false));
+        assert_eq!(auto_open(Some((a, false)), (a, false)), None, "раскрытая вручную остаётся");
+        assert_eq!(auto_open(Some((a, false)), (a, true)), Some(true));
+        assert_eq!(auto_open(Some((a, true)), (a, false)), None);
+        assert_eq!(auto_open(Some((a, true)), (b, false)), Some(false));
+        assert_eq!(auto_open(Some((a, false)), (b, true)), Some(true));
+    }
 }
