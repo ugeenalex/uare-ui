@@ -160,6 +160,10 @@ pub struct DockItem<'a> {
 /// Ширина полосы разделов.
 pub const STRIP_W: f32 = 40.0;
 
+fn popover_bottom_key() -> egui::Id {
+    egui::Id::unique("uare-popover-bottom")
+}
+
 fn popover_key() -> egui::Id {
     egui::Id::unique("uare-popover-shown")
 }
@@ -230,7 +234,9 @@ pub fn strip(ctx: &egui::Context, id: &str, pos: Pos2, items: &[DockItem<'_>], o
 #[allow(clippy::too_many_arguments)]
 pub fn popover<R>(ctx: &egui::Context, id: &str, key: usize, anchor: Rect, width: f32, max_bottom: f32, add: impl FnOnce(&mut Ui) -> R) -> R {
     let pos = Pos2::new(anchor.left() - GAP - width, anchor.top());
-    let max_h = (max_bottom - pos.y).max(120.0);
+    // поля рамки сверху и снизу и кольцо — тоже высота панели
+    let (top, bottom) = (4, theme::EDGE as i8 - 4);
+    let max_h = (max_bottom - pos.y).max(120.0) - f32::from(top + bottom) - 2.0;
     let shown = egui::Area::new(egui::Id::unique(id).with(key)).order(egui::Order::Middle).fixed_pos(pos).movable(false).constrain(false).show(ctx, |ui| {
         let p = theme::p();
         egui::Frame::new()
@@ -238,22 +244,23 @@ pub fn popover<R>(ctx: &egui::Context, id: &str, key: usize, anchor: Rect, width
             .corner_radius(CornerRadius::same(RADIUS))
             .stroke(Stroke::new(1.0, ring()))
             .shadow(theme::panel_shadow())
-            .inner_margin(egui::Margin { left: theme::EDGE as i8, right: theme::EDGE as i8, top: 4, bottom: theme::EDGE as i8 - 4 })
+            .inner_margin(egui::Margin { left: theme::EDGE as i8, right: theme::EDGE as i8, top, bottom })
             .show(ui, |ui| {
                 // область помнит размер прошлого кадра как предел: снимаем его, иначе
                 // выросшее содержимое уходит в прокрутку
                 let inner_w = width - theme::EDGE * 2.0;
                 ui.set_width(inner_w);
                 ui.set_max_width(inner_w);
-                ui.set_max_height(max_h - 10.0);
+                ui.set_max_height(max_h);
                 // место под полосу прокрутки — только когда содержимое не влезло в прошлом
                 // кадре, иначе справа оставался лишний отступ
                 let scroll_id = egui::Id::unique(id).with(key).with("needs-scroll");
                 let needs_scroll = ctx.data(|d| d.get_temp::<bool>(scroll_id)).unwrap_or(false);
-                let out = egui::ScrollArea::vertical().max_height(max_h - 10.0).auto_shrink([false, true]).show(ui, |ui| {
+                let out = egui::ScrollArea::vertical().max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
                     if needs_scroll {
                         ui.set_width(ui.available_width() - ui.spacing().scroll.allocated_width());
                     }
+                    ctx.data_mut(|d| d.insert_temp(popover_bottom_key(), ui.min_rect().top() + max_h));
                     crate::controls::flat_cards(ctx, || add(ui))
                 });
                 let overflow = out.content_size.y > out.inner_rect.height() + 0.5;
@@ -268,6 +275,14 @@ pub fn popover<R>(ctx: &egui::Context, id: &str, key: usize, anchor: Rect, width
     // где панель — для закрытия щелчком мимо неё (см. [`strip`])
     ctx.data_mut(|d| d.insert_temp(popover_key(), (shown.response.rect, shown.response.layer_id)));
     shown.inner
+}
+
+/// Сколько высоты осталось до низа всплывающей панели под курсором раскладки: столько может
+/// занять список со своей прокруткой, чтобы остальное содержимое панели стояло на месте.
+#[must_use]
+pub fn popover_height_left(ui: &Ui) -> f32 {
+    let bottom = ui.data(|d| d.get_temp::<f32>(popover_bottom_key()));
+    bottom.map_or(f32::INFINITY, |bottom| (bottom - ui.cursor().top()).max(0.0))
 }
 
 /// Кнопка «свернуть панель» для своего заголовка.
